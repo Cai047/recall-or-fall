@@ -6,8 +6,8 @@ extends Node3D
 @export var smoothing: float = 18.0
 @export var minimum_pitch: float = -65.0
 @export var maximum_pitch: float = 15.0
-@export var initial_pitch: float = -27.0
-@export var initial_yaw: float = -25.0
+@export var initial_pitch: float = -18.0
+@export var initial_yaw: float = 0.0
 
 @onready var yaw_pivot: Node3D = $Yaw
 @onready var pitch_pivot: SpringArm3D = $Yaw/Pitch

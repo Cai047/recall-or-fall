@@ -15,14 +15,15 @@ materials, embedded textures, skeleton and supplied animation clips.
 - Upstream license: **Unlicense**, preserved at [`third_party/johnny_rouddro/LICENSE`](third_party/johnny_rouddro/LICENSE).
 
 Godot 4 imports the original GLB directly. This prototype uses the original
-`idle-loop` and `walk_forward-loop` clips, imported as `idle` and `walk_forward`.
+`idle-loop`, `walk_forward-loop` and `run_forward-loop` clips, imported as `idle`,
+`walk_forward` and `run_forward`.
 Other supplied clips remain in the original unmodified model but are not used.
 Godot extracts the embedded armor, backpack, face and hair textures alongside
 the model during import; those generated texture files have the same source.
 
 The prototype uses its own simplified Godot 4 movement and camera scripts,
 inspired by the tutorial's camera-relative movement and smoothed yaw/pitch.
-An AnimationTree blends the author's original idle/walk clips; the character
+An AnimationTree blends the author's original idle/walk/run clips; the character
 model and supplied animations were not created by the Recall or Fall team.
 
 The first prototype commit used the same author's later Godot 4 asset. It has

@@ -5,17 +5,19 @@ class_name SkyArena
 ## Tile tops are at local y = 0 so any player controller can use this scene.
 
 @export_range(1, 7, 1) var grid_size: int = 3
-@export_range(2.0, 16.0, 0.1) var tile_size: float = 8.0
-@export_range(0.0, 0.12, 0.01) var tile_gap: float = 0.04
+@export_range(1.5, 8.0, 0.1) var tile_size: float = 3.4
+@export_range(0.0, 0.12, 0.005) var tile_gap: float = 0.025
 
-const TILE_THICKNESS: float = 0.7
+const TILE_THICKNESS: float = 0.18
+const TOP_THICKNESS: float = 0.012
+const TOP_INSET: float = 0.02
 const TILE_COLORS: Array[Color] = [
-	Color("f48487"), Color("f4ce68"), Color("9bd7b2"),
-	Color("6cc9c5"), Color("b49bd7"), Color("7ebce5"),
-	Color("eaa4c8"), Color("f2ab77"), Color("e9df93"),
+	Color("f20a24"), Color("1cf20b"), Color("3023f5"),
+	Color("00e4e7"), Color("f4a1ed"), Color("fff000"),
+	Color("eb8b1b"), Color("536b7c"), Color("f8f8f5"),
 ]
 const TILE_NAMES: Array[String] = [
-	"Coral", "Gold", "Mint", "Turquoise", "Lavender", "Blue", "Pink", "Orange", "Yellow",
+	"Red", "Green", "Blue", "Cyan", "Pink", "Yellow", "Orange", "Slate", "White",
 ]
 
 var _tiles: Dictionary = {}
@@ -96,14 +98,13 @@ func _build_board() -> void:
 			collider.position.y = -TILE_THICKNESS * 0.5
 			tile.add_child(collider)
 
-			# The darker frame and inset colored top make the edges easy to read.
-			var frame_material := _material(color.darkened(0.24))
-			_add_box(tile, Vector3(tile_size, TILE_THICKNESS - 0.08, tile_size),
-				Vector3(0.0, -(TILE_THICKNESS + 0.08) * 0.5, 0.0), frame_material)
-			_add_box(tile, Vector3(tile_size - 0.09, 0.08, tile_size - 0.09),
-				Vector3(0.0, -0.04, 0.0), _material(color))
-			_add_box(tile, Vector3(tile_size - 0.18, 0.1, tile_size - 0.18),
-				Vector3(0.0, -TILE_THICKNESS - 0.04, 0.0), _material(color.darkened(0.42)))
+			# Thin flat panels with fine dark seams match the color-board reference.
+			var frame_material := _material(color.darkened(0.38))
+			_add_box(tile, Vector3(tile_size, TILE_THICKNESS - TOP_THICKNESS, tile_size),
+				Vector3(0.0, -(TILE_THICKNESS + TOP_THICKNESS) * 0.5, 0.0), frame_material)
+			_add_box(tile, Vector3(tile_size - TOP_INSET * 2.0, TOP_THICKNESS,
+				tile_size - TOP_INSET * 2.0),
+				Vector3(0.0, -TOP_THICKNESS * 0.5, 0.0), _material(color))
 
 
 func _build_sky() -> void:
@@ -178,7 +179,8 @@ func _build_clouds() -> void:
 func _material(color: Color) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
 	material.albedo_color = color
-	material.roughness = 0.85
+	material.roughness = 1.0
+	material.metallic_specular = 0.0
 	return material
 
 

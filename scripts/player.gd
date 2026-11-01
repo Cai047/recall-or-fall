@@ -1,17 +1,19 @@
 class_name RecallPlayer
 extends CharacterBody3D
-## Camera-relative walking; the visual uses Johnny Rouddro's Godot-Chan asset.
+## Camera-relative running with idle/walk/run clips from the original tutorial.
 ## The controller is intentionally small so Movement/Physics can extend it.
 
 signal mouse_capture_changed(captured: bool)
 signal respawned
 
 @export var walk_speed: float = 1.8
-@export var acceleration: float = 5.5
-@export var braking: float = 7.5
-@export var turn_smoothing: float = 8.0
+@export var run_speed: float = 5.2
+@export var acceleration: float = 16.0
+@export var braking: float = 20.0
+@export var turn_smoothing: float = 10.0
 @export var animation_smoothing: float = 10.0
 @export var walk_animation_speed: float = 1.09
+@export var run_animation_speed: float = 1.0
 @export var gravity: float = 22.0
 @export var respawn_height: float = -14.0
 @export var spawn_point: Vector3 = Vector3(0, 0.12, 0)
@@ -24,15 +26,17 @@ signal respawned
 var controls_enabled: bool = true
 var mouse_captured: bool = false
 var locomotion_blend: float = 0.0
+var run_blend: float = 0.0
 
 
 func _ready() -> void:
 	floor_snap_length = 0.25
-	for animation_name in [&"idle", &"walk_forward"]:
+	for animation_name in [&"idle", &"walk_forward", &"run_forward"]:
 		animation_player.get_animation(animation_name).loop_mode = Animation.LOOP_LINEAR
 	animation_player.stop()
 	animation_tree.active = true
 	animation_tree.set("parameters/WalkSpeed/scale", walk_animation_speed)
+	animation_tree.set("parameters/RunSpeed/scale", run_animation_speed)
 	set_mouse_captured(true)
 
 
@@ -56,7 +60,8 @@ func _physics_process(delta: float) -> void:
 	if controls_enabled and mouse_captured:
 		input_vector = Input.get_vector("move_left", "move_right", "move_forward", "move_backward")
 	var direction := camera_rig.movement_direction(input_vector)
-	var desired := direction * walk_speed
+	var speed := walk_speed if Input.is_action_pressed("walk_modifier") else run_speed
+	var desired := direction * speed
 	var rate := acceleration if not direction.is_zero_approx() else braking
 	velocity.x = move_toward(velocity.x, desired.x, rate * delta)
 	velocity.z = move_toward(velocity.z, desired.z, rate * delta)
@@ -72,7 +77,10 @@ func _physics_process(delta: float) -> void:
 		visual.rotation.y = lerp_angle(visual.rotation.y, atan2(velocity.x, velocity.z), 1.0 - exp(-turn_smoothing * delta))
 	var target_blend := clampf(horizontal_speed / walk_speed, 0.0, 1.0) if is_on_floor() else 0.0
 	locomotion_blend = lerpf(locomotion_blend, target_blend, 1.0 - exp(-animation_smoothing * delta))
-	animation_tree.set("parameters/Locomotion/blend_amount", locomotion_blend)
+	var target_run_blend := smoothstep(walk_speed, run_speed, horizontal_speed) if is_on_floor() else 0.0
+	run_blend = lerpf(run_blend, target_run_blend, 1.0 - exp(-animation_smoothing * delta))
+	animation_tree.set("parameters/IdleWalk/blend_amount", locomotion_blend)
+	animation_tree.set("parameters/Locomotion/blend_amount", run_blend)
 	if global_position.y < respawn_height:
 		reset_to_spawn()
 
@@ -87,6 +95,8 @@ func reset_to_spawn() -> void:
 	global_position = spawn_point
 	velocity = Vector3.ZERO
 	locomotion_blend = 0.0
+	run_blend = 0.0
+	animation_tree.set("parameters/IdleWalk/blend_amount", 0.0)
 	animation_tree.set("parameters/Locomotion/blend_amount", 0.0)
 	reset_physics_interpolation()
 	respawned.emit()

@@ -30,6 +30,12 @@ func _run() -> void:
 		return
 	_check(player.is_on_floor(), "The player settles onto the starting tile.")
 	_check(absf(player.global_position.y) < 0.08, "The player's feet rest at the tile surface.")
+	var view_camera := player.get_node("CameraRig/Yaw/Pitch/Camera3D") as Camera3D
+	var viewport_size := scene.get_viewport().get_visible_rect().size
+	var head_y: float = view_camera.unproject_position(player.global_position + Vector3(0.0, 1.7, 0.0)).y / viewport_size.y
+	var feet_y: float = view_camera.unproject_position(player.global_position).y / viewport_size.y
+	_check(head_y >= 0.40 and head_y <= 0.60 and feet_y >= 0.87 and feet_y <= 1.10,
+		"The third-person camera frames the character from mid-screen down toward the lower edge.")
 	var tiles := arena.get_node_or_null("ColorTiles")
 	if tiles == null:
 		_check(false, "The arena contains the color-tile board.")
@@ -47,9 +53,9 @@ func _run() -> void:
 		var tile_collider := tile.get_node_or_null("CollisionShape3D") as CollisionShape3D
 		if tile_collider != null and tile_collider.shape is BoxShape3D and capsule != null:
 			var box := tile_collider.shape as BoxShape3D
-			_check(box.size.x >= 8.0 and box.size.z >= 8.0
+			_check(box.size.x >= 3.3 and box.size.x <= 3.5 and box.size.z >= 3.3 and box.size.z <= 3.5
 				and box.size.x > capsule.height * 2.0 and box.size.z > capsule.height * 2.0,
-				"%s is at least 8 m wide and deep, with ample space around the character." % tile.name)
+				"%s is approximately 3.4 m wide and deep, still comfortably larger than the character." % tile.name)
 		else:
 			_check(false, "%s has a usable box collision shape." % tile.name)
 		for child in tile.get_children():
@@ -68,20 +74,24 @@ func _run() -> void:
 	_check(animation_player != null, "The imported character has an AnimationPlayer.")
 	var animation_tree := player.get("animation_tree") as AnimationTree
 	_check(animation_tree != null and animation_tree.active,
-		"The character's idle/walk animation blending is active.")
+		"The character's idle/walk/run animation blending is active.")
 	if animation_player != null:
 		var original_walk := animation_player.get_animation("walk_forward")
 		_check(original_walk != null and absf(original_walk.length - 1.2) < 0.01,
 			"The original tutorial character retains its 1.2-second walk cycle.")
+		var original_run := animation_player.get_animation("run_forward")
+		_check(original_run != null and absf(original_run.length - 0.6) < 0.01,
+			"The original tutorial character retains its 0.6-second running cycle.")
 	if animation_tree != null:
 		_check(absf(float(animation_tree.get("parameters/WalkSpeed/scale")) - 1.09) < 0.01,
 			"The walk cycle plays near its original pace instead of being sped up.")
+		_check(absf(float(animation_tree.get("parameters/RunSpeed/scale")) - 1.0) < 0.01,
+			"The running pose uses the actual run cycle at its original playback rate.")
 	var skeleton := _find_skeleton(player.get_node("Visual"))
 	_check(skeleton != null, "The visible character is a rigged model.")
 
-	# Move diagonally across the board with the initial camera angle. This crosses
-	# real seams between tiles instead of testing movement on only one collider.
-	var first_tile := tiles.get_child(0) as Node3D
+	# Run across the middle row and both real seams, using the default camera angle.
+	var first_tile := tiles.get_node("Tile_0_1") as Node3D
 	_place_player(first_tile.global_position + Vector3(0.0, 0.15, 0.0))
 	await _frames(24)
 	player.call("set_mouse_captured", true)
@@ -89,22 +99,23 @@ func _run() -> void:
 	var camera_yaw := player.get_node("CameraRig/Yaw") as Node3D
 	var tile_pitch: float = float(arena.get("tile_size")) + float(arena.get("tile_gap"))
 	# Reach the third column even when the camera is angled. A short extra period
-	# accounts for acceleration before the character reaches its walking speed.
-	var sideways_speed: float = float(player.get("walk_speed")) * absf(camera_yaw.global_basis.x.x)
+	# accounts for acceleration before the character reaches its running speed.
+	var sideways_speed: float = float(player.get("run_speed")) * absf(camera_yaw.global_basis.x.x)
 	var walk_frames: int = ceili(2.0 * tile_pitch / maxf(sideways_speed, 0.1)
 		* Engine.physics_ticks_per_second) + 12
 	Input.action_press("move_right")
 	await _frames(3)
 	var starting_blend: float = float(player.get("locomotion_blend"))
 	_check(starting_blend > 0.0 and starting_blend < 0.7,
-		"Starting to walk passes through an intermediate pose blend.")
+		"Starting to move passes through an intermediate pose blend.")
 	await _frames(33)
-	_check(float(player.get("locomotion_blend")) > 0.9,
-		"Steady walking fully blends into the imported walk animation.")
-	var walking_pose := _bone_poses(skeleton)
+	_check(float(player.get("run_blend")) > 0.9
+		and Vector2(player.velocity.x, player.velocity.z).length() > 4.9,
+		"Default movement reaches running speed and fully blends into the running pose.")
+	var running_pose := _bone_poses(skeleton)
 	await _frames(14)
-	_check(_poses_differ(walking_pose, _bone_poses(skeleton)),
-		"The walk animation changes the character's skeletal pose over time.")
+	_check(_poses_differ(running_pose, _bone_poses(skeleton)),
+		"The running cycle changes the character's skeletal pose over time.")
 	var stayed_above_board: bool = true
 	for frame in range(maxi(walk_frames - 50, 1)):
 		await physics_frame
@@ -118,8 +129,28 @@ func _run() -> void:
 	await _frames(45)
 	_check(Vector2(player.velocity.x, player.velocity.z).length() < 0.05,
 		"Releasing movement input stops the character.")
-	_check(float(player.get("locomotion_blend")) < 0.02,
-		"Stopping smoothly returns the character to the idle pose blend.")
+	_check(float(player.get("locomotion_blend")) < 0.02 and float(player.get("run_blend")) < 0.02,
+		"Stopping smoothly removes both walk and run blends and returns to idle.")
+
+	# Slow from a steady run using the actual walk-modifier action. Resetting only
+	# the location keeps enough room on the smaller board for this transition.
+	_place_player(first_tile.global_position + Vector3(0.0, 0.15, 0.0))
+	await _frames(24)
+	Input.action_press("move_right")
+	await _frames(36)
+	Input.action_press("walk_modifier")
+	await _frames(45)
+	var walking_speed := Vector2(player.velocity.x, player.velocity.z).length()
+	_check(walking_speed > 1.7 and walking_speed < 1.9
+		and float(player.get("locomotion_blend")) > 0.9 and float(player.get("run_blend")) < 0.02,
+		"Holding Shift while moving slows to walking speed and blends from run into walk.")
+	var walking_pose := _bone_poses(skeleton)
+	await _frames(8)
+	_check(_poses_differ(walking_pose, _bone_poses(skeleton)),
+		"The walking cycle also changes the character's skeletal pose over time.")
+	Input.action_release("move_right")
+	Input.action_release("walk_modifier")
+	await _frames(45)
 
 	var escape_key := InputEventKey.new()
 	escape_key.physical_keycode = KEY_ESCAPE
@@ -240,7 +271,7 @@ func _check(condition: bool, description: String) -> void:
 
 
 func _finish() -> void:
-	for action in ["move_forward", "move_backward", "move_left", "move_right"]:
+	for action in ["move_forward", "move_backward", "move_left", "move_right", "walk_modifier"]:
 		Input.action_release(action)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	print("Smoke test: %d checks, %d failures." % [checks, failures.size()])

@@ -1,7 +1,7 @@
 # Recall or Fall
 
 A small Godot 4 prototype for our single-player color-memory game. This first
-version establishes the sky arena, character movement and third-person camera.
+version establishes the sky arena, running movement and third-person camera.
 
 ## Open and play
 
@@ -18,7 +18,8 @@ locally and is intentionally excluded from Git.
 
 | Input | Action |
 | --- | --- |
-| WASD / arrow keys | Walk relative to the camera |
+| WASD / arrow keys | Run relative to the camera |
+| Hold Shift while moving | Walk slowly |
 | Mouse | Orbit the third-person camera |
 | R | Return to the middle tile |
 | Esc | Release the mouse and stop walking |
@@ -30,9 +31,12 @@ fall. This is a development reset, without a fall animation or life penalty.
 ## Included in this first version
 
 - A floating **3 × 3** board with nine different colors.
-- **8 × 8 meter** tiles, with narrow seams that can be crossed without jumping.
-- Johnny Rouddro's free Godot-Chan character and its idle/walk animations.
-- Smooth camera-relative walking, acceleration, turning and mouse orbit.
+- **3.4 × 3.4 meter** thin, saturated-color tiles, with narrow traversable seams.
+- Johnny Rouddro's original Godot-Chan character and its idle/walk/run animations.
+- Camera-relative running at **5.2 m/s**, or **1.8 m/s** when holding Shift.
+- Smooth acceleration, turning, idle/walk/run blending and mouse orbit.
+- A closer, slightly offset third-person camera, framing the character from
+  mid-screen toward the bottom, based on the supplied video reference.
 - A sky, clouds, sunlight and an on-screen control guide.
 
 The memory rounds, gray-out phase, target prompt, three-minute win condition,
@@ -44,7 +48,7 @@ lives, jumping, rolling and fall animation are not implemented in this prototype
 | --- | --- |
 | `scenes/main.tscn`, `scripts/main.gd` | Connect the independent systems |
 | `scenes/arena.tscn`, `scripts/arena.gd` | Board construction, tile colors, sky |
-| `scenes/player.tscn`, `scripts/player.gd` | Character movement and idle/walk playback |
+| `scenes/player.tscn`, `scripts/player.gd` | Character movement and idle/walk/run blending |
 | `scripts/camera_rig.gd` | Mouse orbit and camera settings |
 | `scripts/hud.gd` | The prototype control guide |
 | `assets/character/` | Original imported character asset |
@@ -67,9 +71,14 @@ The requested tutorial is [Godot Third Person Control – Intro, by Johnny Roudd
 Its original project targets Godot 3; this prototype imports the **exact original
 `Godot_Chan_Stealth.glb` model** from the
 [video's source repository](https://github.com/JohnnyRouddro/Godot_Third_Person_Controller)
-directly into Godot 4.7. The original `idle` and `walk_forward` clips are blended
-continuously according to movement speed. The 1.2-second walk cycle plays at
-1.09× speed, paired with walking at 1.8 meters per second.
+directly into Godot 4.7. The original `idle`, `walk_forward` and `run_forward`
+clips are blended continuously according to movement speed. The 0.6-second run
+cycle plays at its original rate. The 1.2-second walk cycle plays at 1.09× speed.
+
+The camera framing, tile proportions and travel speed are estimates based on
+the team's reference video, not extracted parameters from the original game.
+Current camera settings: 2.8 m spring distance, 1.65 m pivot height, 55° vertical
+FOV, −18° initial pitch, and a 0.22 m horizontal offset.
 The new movement and camera scripts are a simplified implementation inspired
 by the tutorial's camera-relative movement and smoothed yaw/pitch approach.
 
@@ -89,4 +98,5 @@ godot --headless --path . --script res://tests/smoke_test.gd
 ```
 
 The smoke test exercises real platform collisions, seam traversal, movement,
-skeletal walk playback, idle transitions, camera orbit limits and respawning.
+skeletal walk/run playback, Shift-to-walk, idle transitions, camera framing,
+orbit limits and respawning.
