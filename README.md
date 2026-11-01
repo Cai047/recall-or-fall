@@ -64,13 +64,17 @@ Commit the `.uid` and `.import` metadata Godot creates; do not commit `.godot/`.
 ## Asset and source credits
 
 The requested tutorial is [Godot Third Person Control – Intro, by Johnny Rouddro](https://www.youtube.com/watch?v=rgpcSJTTGoc).
-Its original project targets Godot 3, so this prototype uses the same author's
-[official Godot 4 character download](https://johnnyrouddro.itch.io/godot-4-third-person-controller).
+Its original project targets Godot 3; this prototype imports the **exact original
+`Godot_Chan_Stealth.glb` model** from the
+[video's source repository](https://github.com/JohnnyRouddro/Godot_Third_Person_Controller)
+directly into Godot 4.7. The original `idle` and `walk_forward` clips are blended
+continuously according to movement speed. The 1.2-second walk cycle plays at
+1.09× speed, paired with walking at 1.8 meters per second.
 The new movement and camera scripts are a simplified implementation inspired
 by the tutorial's camera-relative movement and smoothed yaw/pitch approach.
 
 The character and animations are third-party assets, not models authored by our
-team. The author's page labels the assets **CC0** and the code **Unlicense**.
+team. The original repository includes the **Unlicense**, preserved here.
 See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and the preserved upstream
 license for the precise sources and included file. The prototype was assembled
 with AI assistance; follow the course's attribution requirements in reports.

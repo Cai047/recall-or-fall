@@ -66,6 +66,16 @@ func _run() -> void:
 
 	var animation_player := player.get("animation_player") as AnimationPlayer
 	_check(animation_player != null, "The imported character has an AnimationPlayer.")
+	var animation_tree := player.get("animation_tree") as AnimationTree
+	_check(animation_tree != null and animation_tree.active,
+		"The character's idle/walk animation blending is active.")
+	if animation_player != null:
+		var original_walk := animation_player.get_animation("walk_forward")
+		_check(original_walk != null and absf(original_walk.length - 1.2) < 0.01,
+			"The original tutorial character retains its 1.2-second walk cycle.")
+	if animation_tree != null:
+		_check(absf(float(animation_tree.get("parameters/WalkSpeed/scale")) - 1.09) < 0.01,
+			"The walk cycle plays near its original pace instead of being sped up.")
 	var skeleton := _find_skeleton(player.get_node("Visual"))
 	_check(skeleton != null, "The visible character is a rigged model.")
 
@@ -84,16 +94,19 @@ func _run() -> void:
 	var walk_frames: int = ceili(2.0 * tile_pitch / maxf(sideways_speed, 0.1)
 		* Engine.physics_ticks_per_second) + 12
 	Input.action_press("move_right")
-	await _frames(24)
-	if animation_player != null:
-		_check(animation_player.is_playing() and "walk" in animation_player.current_animation.to_lower(),
-			"Walking input plays the imported walk animation.")
+	await _frames(3)
+	var starting_blend: float = float(player.get("locomotion_blend"))
+	_check(starting_blend > 0.0 and starting_blend < 0.7,
+		"Starting to walk passes through an intermediate pose blend.")
+	await _frames(33)
+	_check(float(player.get("locomotion_blend")) > 0.9,
+		"Steady walking fully blends into the imported walk animation.")
 	var walking_pose := _bone_poses(skeleton)
 	await _frames(14)
 	_check(_poses_differ(walking_pose, _bone_poses(skeleton)),
 		"The walk animation changes the character's skeletal pose over time.")
 	var stayed_above_board: bool = true
-	for frame in range(maxi(walk_frames - 38, 1)):
+	for frame in range(maxi(walk_frames - 50, 1)):
 		await physics_frame
 		stayed_above_board = stayed_above_board and player.global_position.y > -0.08
 	Input.action_release("move_right")
@@ -102,12 +115,11 @@ func _run() -> void:
 	var ending_tile: Vector2i = arena.call("get_tile_at_position", player.global_position)
 	_check(stayed_above_board and player.is_on_floor() and ending_tile.x == 2,
 		"The player crosses both column seams and reaches the third column without falling.")
-	await _frames(30)
+	await _frames(45)
 	_check(Vector2(player.velocity.x, player.velocity.z).length() < 0.05,
 		"Releasing movement input stops the character.")
-	if animation_player != null:
-		_check(animation_player.is_playing() and "idle" in animation_player.current_animation.to_lower(),
-			"Stopping returns the character to the idle animation.")
+	_check(float(player.get("locomotion_blend")) < 0.02,
+		"Stopping smoothly returns the character to the idle pose blend.")
 
 	var escape_key := InputEventKey.new()
 	escape_key.physical_keycode = KEY_ESCAPE

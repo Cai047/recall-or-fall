@@ -6,10 +6,12 @@ extends CharacterBody3D
 signal mouse_capture_changed(captured: bool)
 signal respawned
 
-@export var walk_speed: float = 2.8
-@export var acceleration: float = 12.0
-@export var braking: float = 16.0
-@export var turn_smoothing: float = 12.0
+@export var walk_speed: float = 1.8
+@export var acceleration: float = 5.5
+@export var braking: float = 7.5
+@export var turn_smoothing: float = 8.0
+@export var animation_smoothing: float = 10.0
+@export var walk_animation_speed: float = 1.09
 @export var gravity: float = 22.0
 @export var respawn_height: float = -14.0
 @export var spawn_point: Vector3 = Vector3(0, 0.12, 0)
@@ -17,17 +19,20 @@ signal respawned
 @onready var visual: Node3D = $Visual
 @onready var camera_rig: RecallCamera = $CameraRig
 @onready var animation_player: AnimationPlayer = $Visual/Character/AnimationPlayer
+@onready var animation_tree: AnimationTree = $AnimationTree
 
 var controls_enabled: bool = true
 var mouse_captured: bool = false
-var _animation: StringName = &""
+var locomotion_blend: float = 0.0
 
 
 func _ready() -> void:
 	floor_snap_length = 0.25
-	for animation_name in [&"idle", &"walk"]:
+	for animation_name in [&"idle", &"walk_forward"]:
 		animation_player.get_animation(animation_name).loop_mode = Animation.LOOP_LINEAR
-	_play_animation(&"idle")
+	animation_player.stop()
+	animation_tree.active = true
+	animation_tree.set("parameters/WalkSpeed/scale", walk_animation_speed)
 	set_mouse_captured(true)
 
 
@@ -61,16 +66,13 @@ func _physics_process(delta: float) -> void:
 		velocity.y -= gravity * delta
 	move_and_slide()
 
-	if not direction.is_zero_approx():
-		# This model, as in the tutorial, faces local +Z.
-		visual.rotation.y = lerp_angle(visual.rotation.y, atan2(direction.x, direction.z), 1.0 - exp(-turn_smoothing * delta))
 	var horizontal_speed := Vector2(velocity.x, velocity.z).length()
-	if is_on_floor() and horizontal_speed > 0.12:
-		_play_animation(&"walk")
-		animation_player.speed_scale = clampf(horizontal_speed / 1.8, 0.25, 1.7)
-	else:
-		_play_animation(&"idle")
-		animation_player.speed_scale = 1.0
+	if horizontal_speed > 0.15:
+		# Face the actual travel direction, including the brief acceleration turn.
+		visual.rotation.y = lerp_angle(visual.rotation.y, atan2(velocity.x, velocity.z), 1.0 - exp(-turn_smoothing * delta))
+	var target_blend := clampf(horizontal_speed / walk_speed, 0.0, 1.0) if is_on_floor() else 0.0
+	locomotion_blend = lerpf(locomotion_blend, target_blend, 1.0 - exp(-animation_smoothing * delta))
+	animation_tree.set("parameters/Locomotion/blend_amount", locomotion_blend)
 	if global_position.y < respawn_height:
 		reset_to_spawn()
 
@@ -84,12 +86,7 @@ func set_mouse_captured(captured: bool) -> void:
 func reset_to_spawn() -> void:
 	global_position = spawn_point
 	velocity = Vector3.ZERO
+	locomotion_blend = 0.0
+	animation_tree.set("parameters/Locomotion/blend_amount", 0.0)
 	reset_physics_interpolation()
 	respawned.emit()
-
-
-func _play_animation(animation_name: StringName) -> void:
-	if _animation == animation_name:
-		return
-	_animation = animation_name
-	animation_player.play(animation_name, 0.18)

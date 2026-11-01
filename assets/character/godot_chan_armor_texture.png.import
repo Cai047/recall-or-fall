@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cnjjne7e5eynb"
-path="res://.godot/imported/godot_chan_anime_eye1.png-f4d4b2536c442a58e4c6ed5111cab3c4.ctex"
+uid="uid://wowwrtrcneui"
+path="res://.godot/imported/godot_chan_armor_texture.png-b66b6d2d31b152885691e743fcda9fea.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "530f911f928e93d6878561baa8b1ddb0"
+"md5": "9f01f46d06d2f9ffc483725a296961d3"
 }
 
 [deps]
 
-source_file="res://assets/character/godot_chan_anime_eye1.png"
-dest_files=["res://.godot/imported/godot_chan_anime_eye1.png-f4d4b2536c442a58e4c6ed5111cab3c4.ctex"]
+source_file="res://assets/character/godot_chan_armor_texture.png"
+dest_files=["res://.godot/imported/godot_chan_armor_texture.png-b66b6d2d31b152885691e743fcda9fea.ctex"]
 
 [params]
 

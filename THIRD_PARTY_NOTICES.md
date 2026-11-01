@@ -1,22 +1,30 @@
 # Third-party sources
 
-## Godot Chan character and animations — Johnny Rouddro
+## Original tutorial character and animations — Johnny Rouddro
 
-`assets/character/godot_chan.glb` is the unmodified `GameModules/Player/godot_chan_4.glb` from Johnny Rouddro's official **Godot 4 Third Person Controller – Source Code** download. The file contains the character, materials, textures, skeleton, and animation clips. This prototype uses its idle and walk clips.
+`assets/character/godot_chan.glb` is an unmodified copy of
+`Player/Godot_Chan_Stealth.glb` from the **original tutorial repository**, renamed
+only to keep the project's resource path stable. It contains the character,
+materials, embedded textures, skeleton and supplied animation clips.
 
-Godot extracts the embedded `godot_chan_anime_eye1.png` and `godot_chan_face.png` textures alongside the model during import; those files come from the same asset and have the same source credit.
+- Requested tutorial: [Godot Third Person Control – Intro](https://www.youtube.com/watch?v=rgpcSJTTGoc).
+- Original source: [JohnnyRouddro/Godot_Third_Person_Controller](https://github.com/JohnnyRouddro/Godot_Third_Person_Controller).
+- Source commit: `0c4119d32f33a3b2429f6ff044d525545352e139`.
+- Original file: [`Player/Godot_Chan_Stealth.glb`](https://github.com/JohnnyRouddro/Godot_Third_Person_Controller/blob/0c4119d32f33a3b2429f6ff044d525545352e139/Player/Godot_Chan_Stealth.glb).
+- File SHA-256: `d8d06bbd041ab03247a71336892c486d80704469a0eae7313dbecad104cb65aa`.
+- Upstream license: **Unlicense**, preserved at [`third_party/johnny_rouddro/LICENSE`](third_party/johnny_rouddro/LICENSE).
 
-- Original tutorial requested for this prototype: [Godot Third Person Control – Intro](https://www.youtube.com/watch?v=rgpcSJTTGoc).
-- Author's original tutorial repository: [JohnnyRouddro/Godot_Third_Person_Controller](https://github.com/JohnnyRouddro/Godot_Third_Person_Controller). The original is for Godot 3; this project uses the author's Godot 4 release of the same controller project.
-- Official Godot 4 source and license listing: [Godot 4 Third Person Controller – Source Code](https://johnnyrouddro.itch.io/godot-4-third-person-controller).
-- Official archive: `Godot_4_Third_Person_Controller.zip` (downloaded November 1, 2026).
-- Imported character file SHA-256: `c37a51ba9f049491b11ae7352fe6e74cb35cea19bcb69e019bbc8fd7e50f606f`.
+Godot 4 imports the original GLB directly. This prototype uses the original
+`idle-loop` and `walk_forward-loop` clips, imported as `idle` and `walk_forward`.
+Other supplied clips remain in the original unmodified model but are not used.
+Godot extracts the embedded armor, backpack, face and hair textures alongside
+the model during import; those generated texture files have the same source.
 
-The author's official download page lists the **asset license as Creative Commons Zero v1.0 Universal (CC0)** and the **code license as Unlicense**. It also explicitly offers the project as a free download for Godot 4.x. The archive includes the Unlicense text, preserved in [`third_party/johnny_rouddro/LICENSE`](third_party/johnny_rouddro/LICENSE).
+The prototype uses its own simplified Godot 4 movement and camera scripts,
+inspired by the tutorial's camera-relative movement and smoothed yaw/pitch.
+An AnimationTree blends the author's original idle/walk clips; the character
+model and supplied animations were not created by the Recall or Fall team.
 
-- [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/)
-- [The Unlicense](https://unlicense.org/)
-
-The character and supplied animations were created by their original author, not by the Recall or Fall team. This record is retained for source credit and the course report.
-
-The prototype's movement and camera controller is a simplified adaptation of the tutorial's third-person approach. It does not include the tutorial's complete controller, stance, or jumping systems.
+The first prototype commit used the same author's later Godot 4 asset. It has
+been replaced with the exact video asset to match the requested character and
+walking motion. The later asset is no longer part of the current project.
