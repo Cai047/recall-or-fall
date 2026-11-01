@@ -1,0 +1,6 @@
+# Godot generates these when a teammate opens the project.
+.godot/
+.DS_Store
+*.tmp
+builds/
+test-output/

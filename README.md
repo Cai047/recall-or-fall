@@ -1,0 +1,88 @@
+# Recall or Fall
+
+A small Godot 4 prototype for our single-player color-memory game. This first
+version establishes the sky arena, character movement and third-person camera.
+
+## Open and play
+
+1. Clone this repository with GitHub Desktop, or download the source.
+2. In **Godot 4.7**, choose **Import** and select `project.godot` in this folder.
+3. Let Godot import the character, then press **F5** to run the project.
+4. Click the game window to capture the mouse if needed.
+
+No paid assets, external Godot plugins or extra packages are required. The
+project uses the Compatibility renderer. Godot's `.godot` cache is generated
+locally and is intentionally excluded from Git.
+
+## Controls
+
+| Input | Action |
+| --- | --- |
+| WASD / arrow keys | Walk relative to the camera |
+| Mouse | Orbit the third-person camera |
+| R | Return to the middle tile |
+| Esc | Release the mouse and stop walking |
+| Left click in game | Capture the mouse again |
+
+Walking off the outside edge returns the character to the center after a short
+fall. This is a development reset, without a fall animation or life penalty.
+
+## Included in this first version
+
+- A floating **3 × 3** board with nine different colors.
+- **8 × 8 meter** tiles, with narrow seams that can be crossed without jumping.
+- Johnny Rouddro's free Godot-Chan character and its idle/walk animations.
+- Smooth camera-relative walking, acceleration, turning and mouse orbit.
+- A sky, clouds, sunlight and an on-screen control guide.
+
+The memory rounds, gray-out phase, target prompt, three-minute win condition,
+lives, jumping, rolling and fall animation are not implemented in this prototype.
+
+## Where to work
+
+| File | Responsibility |
+| --- | --- |
+| `scenes/main.tscn`, `scripts/main.gd` | Connect the independent systems |
+| `scenes/arena.tscn`, `scripts/arena.gd` | Board construction, tile colors, sky |
+| `scenes/player.tscn`, `scripts/player.gd` | Character movement and idle/walk playback |
+| `scripts/camera_rig.gd` | Mouse orbit and camera settings |
+| `scripts/hud.gd` | The prototype control guide |
+| `assets/character/` | Original imported character asset |
+
+The arena exposes tile-coordinate, color and tile-body lookup methods so the
+round system can be added later. Movement and camera parameters are exported
+in the Inspector. Change tile size on the Arena node or in `arena.gd`.
+
+## Working together
+
+The repository owner can invite teammates at **Settings → Collaborators**.
+After accepting the invitation, each teammate can clone the same repository.
+Use a branch per feature, pull before starting, commit a small coherent change,
+then open a pull request. Coordinate before editing the same `.tscn` file.
+Commit the `.uid` and `.import` metadata Godot creates; do not commit `.godot/`.
+
+## Asset and source credits
+
+The requested tutorial is [Godot Third Person Control – Intro, by Johnny Rouddro](https://www.youtube.com/watch?v=rgpcSJTTGoc).
+Its original project targets Godot 3, so this prototype uses the same author's
+[official Godot 4 character download](https://johnnyrouddro.itch.io/godot-4-third-person-controller).
+The new movement and camera scripts are a simplified implementation inspired
+by the tutorial's camera-relative movement and smoothed yaw/pitch approach.
+
+The character and animations are third-party assets, not models authored by our
+team. The author's page labels the assets **CC0** and the code **Unlicense**.
+See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and the preserved upstream
+license for the precise sources and included file. The prototype was assembled
+with AI assistance; follow the course's attribution requirements in reports.
+
+## Check the prototype
+
+From a terminal, with the Godot executable on your path:
+
+```sh
+godot --headless --editor --path . --import
+godot --headless --path . --script res://tests/smoke_test.gd
+```
+
+The smoke test exercises real platform collisions, seam traversal, movement,
+skeletal walk playback, idle transitions, camera orbit limits and respawning.
