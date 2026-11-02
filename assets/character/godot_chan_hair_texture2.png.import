@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bgcme188xofiw"
-path="res://.godot/imported/godot_chan_hair_texture2.png-071e492bf01e071290ed81e525c26fae.ctex"
+path.s3tc="res://.godot/imported/godot_chan_hair_texture2.png-071e492bf01e071290ed81e525c26fae.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "51e6935d83352818446e33be48dfb204"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/character/godot_chan_hair_texture2.png"
-dest_files=["res://.godot/imported/godot_chan_hair_texture2.png-071e492bf01e071290ed81e525c26fae.ctex"]
+dest_files=["res://.godot/imported/godot_chan_hair_texture2.png-071e492bf01e071290ed81e525c26fae.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +41,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0
