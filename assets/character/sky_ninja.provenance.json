@@ -1,0 +1,237 @@
+{
+  "source": "/Users/conleycai/Documents/Codex/2026-10-16/n/output/recall-or-fall-original-character-work/assets/character/godot_chan.glb",
+  "target": "/Users/conleycai/Documents/Codex/2026-10-16/n/output/recall-or-fall-original-character/sky-ninja-rigged.glb",
+  "output": "res://assets/character/sky_ninja.glb",
+  "source_sha256": "d8d06bbd041ab03247a71336892c486d80704469a0eae7313dbecad104cb65aa",
+  "target_sha256": "595f54fa1eaa1444e5b58b3039c903055484646b280a4b1774630f4c7b31ee1d",
+  "output_sha256": "be624a5466425c6a90ab51a1242b3a1c633f20f342fe2693049e4b064f3bd29f",
+  "target_original_bounds": [
+    [
+      -0.4266662170542238,
+      -0.00010694095862322765,
+      -0.134445247530475
+    ],
+    [
+      0.4272156190442696,
+      0.9796902462635395,
+      0.13467406856714922
+    ]
+  ],
+  "target_original_height": 0.9797971872221627,
+  "normalization_scale": 1.7350529499065972,
+  "normalization_translation": [
+    -0.0033202927304891144,
+    0.00018554822572507048,
+    -0.06309717867782537
+  ],
+  "normalization_yaw_degrees": -1.0605433035113543e-05,
+  "height_m": 1.7,
+  "hip_motion_scale": 0.669960596433767,
+  "source_neutral_hips": [
+    -3.3891144106401594e-08,
+    0.7776989936828613,
+    -0.03167497659504592
+  ],
+  "target_rest_hips": [
+    0.0019136617184727558,
+    0.564513795082605,
+    0.03636613975765738
+  ],
+  "source_anatomical_frame": [
+    [
+      0.9999999999999987,
+      3.60579086954294e-08,
+      -3.6542668085256624e-08
+    ],
+    [
+      -3.722031823783667e-08,
+      0.9994774003288203,
+      -0.032325318744625915
+    ],
+    [
+      3.5357987507086866e-08,
+      0.03232531874462723,
+      0.9994774003288204
+    ]
+  ],
+  "target_anatomical_frame": [
+    [
+      0.9999999999999772,
+      -1.0592715721120011e-07,
+      1.8508489725753948e-07
+    ],
+    [
+      1.0357599245757891e-07,
+      0.9999198928849724,
+      0.012657322501017226
+    ],
+    [
+      -1.864108248308231e-07,
+      -0.012657322500997768,
+      0.9999198928849606
+    ]
+  ],
+  "max_matrix_decomposition_error": 4.962042887690643e-08,
+  "mapped_joint_count": 52,
+  "bone_mapping": {
+    "mixamorig:Hips": "pelvis",
+    "mixamorig:Spine": "spine_01",
+    "mixamorig:Spine1": "spine_02",
+    "mixamorig:Spine2": "spine_03",
+    "mixamorig:Neck": "neck_01",
+    "mixamorig:Head": "head",
+    "mixamorig:LeftShoulder": "clavicle_l",
+    "mixamorig:LeftArm": "upperarm_l",
+    "mixamorig:LeftForeArm": "lowerarm_l",
+    "mixamorig:LeftHand": "hand_l",
+    "mixamorig:LeftUpLeg": "thigh_l",
+    "mixamorig:LeftLeg": "calf_l",
+    "mixamorig:LeftFoot": "foot_l",
+    "mixamorig:LeftToeBase": "ball_l",
+    "mixamorig:LeftHandIndex1": "index_01_l",
+    "mixamorig:LeftHandIndex2": "index_02_l",
+    "mixamorig:LeftHandIndex3": "index_03_l",
+    "mixamorig:LeftHandMiddle1": "middle_01_l",
+    "mixamorig:LeftHandMiddle2": "middle_02_l",
+    "mixamorig:LeftHandMiddle3": "middle_03_l",
+    "mixamorig:LeftHandRing1": "ring_01_l",
+    "mixamorig:LeftHandRing2": "ring_02_l",
+    "mixamorig:LeftHandRing3": "ring_03_l",
+    "mixamorig:LeftHandPinky1": "pinky_01_l",
+    "mixamorig:LeftHandPinky2": "pinky_02_l",
+    "mixamorig:LeftHandPinky3": "pinky_03_l",
+    "mixamorig:LeftHandThumb1": "thumb_01_l",
+    "mixamorig:LeftHandThumb2": "thumb_02_l",
+    "mixamorig:LeftHandThumb3": "thumb_03_l",
+    "mixamorig:RightShoulder": "clavicle_r",
+    "mixamorig:RightArm": "upperarm_r",
+    "mixamorig:RightForeArm": "lowerarm_r",
+    "mixamorig:RightHand": "hand_r",
+    "mixamorig:RightUpLeg": "thigh_r",
+    "mixamorig:RightLeg": "calf_r",
+    "mixamorig:RightFoot": "foot_r",
+    "mixamorig:RightToeBase": "ball_r",
+    "mixamorig:RightHandIndex1": "index_01_r",
+    "mixamorig:RightHandIndex2": "index_02_r",
+    "mixamorig:RightHandIndex3": "index_03_r",
+    "mixamorig:RightHandMiddle1": "middle_01_r",
+    "mixamorig:RightHandMiddle2": "middle_02_r",
+    "mixamorig:RightHandMiddle3": "middle_03_r",
+    "mixamorig:RightHandRing1": "ring_01_r",
+    "mixamorig:RightHandRing2": "ring_02_r",
+    "mixamorig:RightHandRing3": "ring_03_r",
+    "mixamorig:RightHandPinky1": "pinky_01_r",
+    "mixamorig:RightHandPinky2": "pinky_02_r",
+    "mixamorig:RightHandPinky3": "pinky_03_r",
+    "mixamorig:RightHandThumb1": "thumb_01_r",
+    "mixamorig:RightHandThumb2": "thumb_02_r",
+    "mixamorig:RightHandThumb3": "thumb_03_r"
+  },
+  "animations": [
+    {
+      "name": "idle-loop",
+      "duration_seconds": 2.4000000953674316,
+      "frames": 73,
+      "channels": 53,
+      "source_loop_error_degrees": 0.0,
+      "sampled_ankle_y_raw": [
+        0.07024746252333708,
+        0.07637565278639445
+      ]
+    },
+    {
+      "name": "walk_forward-loop",
+      "duration_seconds": 1.2000000476837158,
+      "frames": 37,
+      "channels": 53,
+      "source_loop_error_degrees": 1.7075472925031877e-06,
+      "sampled_ankle_y_raw": [
+        0.07184217914096379,
+        0.1409371874714293
+      ]
+    },
+    {
+      "name": "run_forward-loop",
+      "duration_seconds": 0.6000000238418579,
+      "frames": 19,
+      "channels": 53,
+      "source_loop_error_degrees": 2.4148365394514667e-06,
+      "sampled_ankle_y_raw": [
+        0.07089155712970689,
+        0.4855929458878682
+      ]
+    }
+  ],
+  "weight_fixes": [],
+  "preserved": [
+    "mesh positions/normals/UVs/indices",
+    "joint weights except documented accessory fix",
+    "inverse bind matrices",
+    "materials",
+    "embedded images"
+  ],
+  "notes": [
+    "No source animations beyond idle/walk/run are copied.",
+    "Game movement speed is not modified.",
+    "Visual validation in Godot is still required; floor contact and cloth weights may need adjustment.",
+    "Added ninja_sprint-loop as a separate locally posed variation; original idle/walk/run clips preserved."
+  ],
+  "asset": "res://assets/character/sky_ninja.glb",
+  "character_design": {
+    "description": "Original adult female sky ninja; silver-blue bob, navy/teal/gold outfit and one diagonal sheathed back sword.",
+    "workflow": "AI-assisted concept images and four views generated in Tripo; Tripo H3.1 mesh/textures and Humanoid Mixamo-preset auto-rig.",
+    "tripo_asset_url": "https://studio.tripo3d.ai/workspace/generate/e55017aa-2d7c-4f51-8634-85abf5eef5f8",
+    "generation_date": "2026-11-01",
+    "triangles": 39113,
+    "vertices": 23918,
+    "skin_joints": 55,
+    "texture_resolution": "2048x2048",
+    "material_count": 1,
+    "manual_modeling_claim": false
+  },
+  "animation_source": {
+    "author": "Johnny Rouddro",
+    "tutorial": "https://www.youtube.com/watch?v=rgpcSJTTGoc",
+    "repository": "https://github.com/JohnnyRouddro/Godot_Third_Person_Controller",
+    "commit": "0c4119d32f33a3b2429f6ff044d525545352e139",
+    "original_file": "Player/Godot_Chan_Stealth.glb",
+    "project_source": "res://assets/character/godot_chan.glb",
+    "license": "Unlicense; third_party/johnny_rouddro/LICENSE"
+  },
+  "validation": {
+    "smoke_test": "61 checks, 0 failures",
+    "visual_review": "Actual game: normal run compared with stronger ninja sprint front/back/side. 601-sample full-cycle audit preserves original hips and legs.",
+    "height_m": 1.7,
+    "run_speed_m_s": 5.2,
+    "tile_size_m": 3.7,
+    "sprint_speed_m_s": 6.0,
+    "walk_blend_threshold_m_s": 1.8
+  },
+  "retarget_output_sha256": "b7ce0b9ea3df1b1bb5799227e6d6264b02a7304472259335865df5e6a4fbedfa",
+  "sprint_extension": {
+    "source_sha256": "b7ce0b9ea3df1b1bb5799227e6d6264b02a7304472259335865df5e6a4fbedfa",
+    "output_sha256": "be624a5466425c6a90ab51a1242b3a1c633f20f342fe2693049e4b064f3bd29f",
+    "clip": "ninja_sprint-loop",
+    "base_clip": "run_forward-loop",
+    "duration_seconds": 0.6000000238418579,
+    "parameters": {
+      "chest_forward_lean_degrees": 78.0,
+      "arms_below_horizontal_degrees": 15.0
+    },
+    "lower_body_max_world_matrix_error": 0.0,
+    "original_animations_preserved": true,
+    "original_binary_prefix_preserved": true,
+    "foot_contact": "Exact original hips and legs tracks; no additional lowering of the root",
+    "source_credit": "Pose variation made locally with AI assistance, based on Johnny Rouddro run clip; no Naruto model or animation asset used.",
+    "playback_speed": 1.12,
+    "arms_full_cycle_audit": "601 interpolated samples; both hands and elbows remain behind shoulders throughout the stronger lean.",
+    "actual_hip_to_neck_lean_degrees": [
+      64.61,
+      65.77
+    ],
+    "head_lowering_relative_to_normal_run_m": [
+      0.2006,
+      0.217
+    ]
+  }
+}

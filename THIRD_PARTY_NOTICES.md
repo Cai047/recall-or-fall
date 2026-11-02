@@ -14,7 +14,7 @@ materials, embedded textures, skeleton and supplied animation clips.
 - File SHA-256: `d8d06bbd041ab03247a71336892c486d80704469a0eae7313dbecad104cb65aa`.
 - Upstream license: **Unlicense**, preserved at [`third_party/johnny_rouddro/LICENSE`](third_party/johnny_rouddro/LICENSE).
 
-Godot 4 imports the original GLB directly. This prototype uses the original
+Godot 4 imports the preserved original GLB directly. This prototype uses the original
 `idle-loop`, `walk_forward-loop` and `run_forward-loop` clips, imported as `idle`,
 `walk_forward` and `run_forward`.
 Other supplied clips remain in the original unmodified model but are not used.
@@ -23,9 +23,46 @@ the model during import; those generated texture files have the same source.
 
 The prototype uses its own simplified Godot 4 movement and camera scripts,
 inspired by the tutorial's camera-relative movement and smoothed yaw/pitch.
-An AnimationTree blends the author's original idle/walk/run clips; the character
-model and supplied animations were not created by the Recall or Fall team.
+An AnimationTree blends the author's idle/walk/run clips after retargeting them
+to the replacement character. The original character model and supplied
+animations were not created by the Recall or Fall team.
 
 The first prototype commit used the same author's later Godot 4 asset. It has
 been replaced with the exact video asset to match the requested character and
 walking motion. The later asset is no longer part of the current project.
+
+## Active original sky-ninja character — Tripo-generated mesh and rig
+
+`assets/character/sky_ninja.glb` is the active character. The original design
+was developed for Recall or Fall: an adult female ninja with silver-blue short
+hair, a navy/teal/gold outfit and one sheathed sword across the back. Concept
+images and consistent front/side/back views were generated in the user's Tripo
+account, followed by Tripo H3.1 modeling and Humanoid auto-rigging with the
+Mixamo skeleton preset. The team does not claim manual modeling.
+
+- Tripo source asset: https://studio.tripo3d.ai/workspace/generate/e55017aa-2d7c-4f51-8634-85abf5eef5f8
+- Generation date: November 1, 2026.
+- Export: 39,113 triangles, one material, three embedded 2K textures and 55 joints.
+- Local processing: normalized to approximately 1.7 m, feet at ground level,
+  and the three credited tutorial clips retargeted using neutral-pose alignment.
+  The generated skin weights, geometry and textures are preserved.
+- `sky_ninja.provenance.json` records source hashes, bone mapping and processing.
+- Concept generation, retargeting and integration used AI assistance.
+
+The original tutorial asset remains unchanged as an animation source and
+fallback. Its Unlicense applies to the tutorial's supplied files; the generated
+character comes from the user's Tripo workflow and is documented separately.
+
+## Ninja sprint animation variation
+
+The local `ninja_sprint-loop` clip is an AI-assisted pose variation of the
+credited tutorial's `run_forward-loop`, retargeted to the original sky ninja.
+It preserves the retargeted run's hips and lower-body motion. Torso, head,
+shoulder, arm and hand rotations were posed locally to create a forward lean
+with both arms swept backward. The original three animation clips, mesh,
+textures, rig and skin weights remain unchanged. No animation or character
+asset was taken from the Naruto reference image.
+
+The new clip is imported as `ninja_sprint`; the existing source credits and
+upstream Unlicense are retained. Details are recorded in
+`assets/character/sky_ninja.provenance.json`.

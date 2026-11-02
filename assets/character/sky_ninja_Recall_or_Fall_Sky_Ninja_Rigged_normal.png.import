@@ -1,0 +1,44 @@
+[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+uid="uid://cwgl3pi3lqedk"
+path.s3tc="res://.godot/imported/sky_ninja_Recall_or_Fall_Sky_Ninja_Rigged_normal.png-cf98e331e0459f1a5d8ac071b96ff563.s3tc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+generator_parameters={
+"md5": "a34087b0d2a5bb9ea5353b7c1c0f088b"
+}
+
+[deps]
+
+source_file="res://assets/character/sky_ninja_Recall_or_Fall_Sky_Ninja_Rigged_normal.png"
+dest_files=["res://.godot/imported/sky_ninja_Recall_or_Fall_Sky_Ninja_Rigged_normal.png-cf98e331e0459f1a5d8ac071b96ff563.s3tc.ctex"]
+
+[params]
+
+compress/mode=2
+compress/high_quality=false
+compress/lossy_quality=0.7
+compress/uastc_level=0
+compress/rdo_quality_loss=0.0
+compress/hdr_compression=1
+compress/normal_map=1
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+roughness/mode=1
+roughness/src_normal="res://assets/character/sky_ninja_Recall_or_Fall_Sky_Ninja_Rigged_normal.png"
+process/channel_remap/red=0
+process/channel_remap/green=1
+process/channel_remap/blue=2
+process/channel_remap/alpha=3
+process/fix_alpha_border=true
+process/premult_alpha=false
+process/normal_map_invert_y=false
+process/hdr_as_srgb=false
+process/hdr_clamp_exposure=false
+process/size_limit=0
+detect_3d/compress_to=0

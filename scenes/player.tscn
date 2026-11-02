@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" path="res://scripts/player.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/camera_rig.gd" id="2"]
-[ext_resource type="PackedScene" path="res://assets/character/godot_chan.glb" id="3"]
+[ext_resource type="PackedScene" path="res://assets/character/sky_ninja.glb" id="3"]
 
 [sub_resource type="CapsuleShape3D" id="Capsule"]
 radius = 0.3
@@ -61,7 +61,6 @@ shape = SubResource("Capsule")
 rotation = Vector3(0, 3.14159, 0)
 
 [node name="Character" parent="Visual" instance=ExtResource("3")]
-scale = Vector3(1.1, 1.1, 1.1)
 
 [node name="AnimationTree" type="AnimationTree" parent="."]
 root_node = NodePath("../Visual/Character")
