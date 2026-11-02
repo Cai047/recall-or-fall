@@ -5,7 +5,7 @@ class_name SkyArena
 ## Tile tops are at local y = 0 so any player controller can use this scene.
 
 @export_range(1, 7, 1) var grid_size: int = 3
-@export_range(1.5, 8.0, 0.1) var tile_size: float = 3.4
+@export_range(1.5, 8.0, 0.1) var tile_size: float = 3.7
 @export_range(0.0, 0.12, 0.005) var tile_gap: float = 0.025
 
 const TILE_THICKNESS: float = 0.18

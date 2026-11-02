@@ -53,9 +53,9 @@ func _run() -> void:
 		var tile_collider := tile.get_node_or_null("CollisionShape3D") as CollisionShape3D
 		if tile_collider != null and tile_collider.shape is BoxShape3D and capsule != null:
 			var box := tile_collider.shape as BoxShape3D
-			_check(box.size.x >= 3.3 and box.size.x <= 3.5 and box.size.z >= 3.3 and box.size.z <= 3.5
+			_check(box.size.x >= 3.6 and box.size.x <= 3.8 and box.size.z >= 3.6 and box.size.z <= 3.8
 				and box.size.x > capsule.height * 2.0 and box.size.z > capsule.height * 2.0,
-				"%s is approximately 3.4 m wide and deep, still comfortably larger than the character." % tile.name)
+				"%s is approximately 3.7 m wide and deep, still comfortably larger than the character." % tile.name)
 		else:
 			_check(false, "%s has a usable box collision shape." % tile.name)
 		for child in tile.get_children():
