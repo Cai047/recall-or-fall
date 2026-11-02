@@ -7,4 +7,6 @@ extends Node3D
 
 func _ready() -> void:
 	player.mouse_capture_changed.connect(hud.update_capture_hint)
+	player.sprint_unlock_changed.connect(hud.update_sprint_hint)
 	hud.update_capture_hint(player.mouse_captured)
+	hud.update_sprint_hint(player.sprint_unlocked)

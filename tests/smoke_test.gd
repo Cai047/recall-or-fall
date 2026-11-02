@@ -74,14 +74,25 @@ func _run() -> void:
 	_check(animation_player != null, "The imported character has an AnimationPlayer.")
 	var animation_tree := player.get("animation_tree") as AnimationTree
 	_check(animation_tree != null and animation_tree.active,
-		"The character's idle/walk/run animation blending is active.")
+		"The character's idle/walk/run/sprint animation blending is active.")
+	_check(is_equal_approx(float(player.get("run_speed")), 5.2)
+		and is_equal_approx(float(player.get("sprint_speed")), 6.0),
+		"Normal running remains 5.2 m/s and sprinting is a restrained 6.0 m/s.")
+	_check(_action_has_key("sprint", KEY_SHIFT), "Shift is mapped to the sprint action.")
+	_check(_action_has_key("move_forward", KEY_UP) and _action_has_key("move_backward", KEY_DOWN)
+		and _action_has_key("move_left", KEY_LEFT) and _action_has_key("move_right", KEY_RIGHT),
+		"The arrow keys remain mapped to movement alongside WASD.")
 	if animation_player != null:
 		var original_walk := animation_player.get_animation("walk_forward")
 		_check(original_walk != null and absf(original_walk.length - 1.2) < 0.01,
-			"The original tutorial character retains its 1.2-second walk cycle.")
+			"The character retains the tutorial's 1.2-second walk cycle after retargeting.")
 		var original_run := animation_player.get_animation("run_forward")
 		_check(original_run != null and absf(original_run.length - 0.6) < 0.01,
-			"The original tutorial character retains its 0.6-second running cycle.")
+			"The character retains the tutorial's 0.6-second running cycle after retargeting.")
+		var sprint_cycle := animation_player.get_animation("ninja_sprint")
+		_check(sprint_cycle != null and absf(sprint_cycle.length - 0.6) < 0.01
+			and sprint_cycle.loop_mode == Animation.LOOP_LINEAR,
+			"The added ninja sprint has a looping 0.6-second skeletal animation.")
 	if animation_tree != null:
 		_check(absf(float(animation_tree.get("parameters/WalkSpeed/scale")) - 1.09) < 0.01,
 			"The walk cycle plays near its original pace instead of being sped up.")
@@ -132,35 +143,121 @@ func _run() -> void:
 	_check(float(player.get("locomotion_blend")) < 0.02 and float(player.get("run_blend")) < 0.02,
 		"Stopping smoothly removes both walk and run blends and returns to idle.")
 
-	# Slow from a steady run using the actual walk-modifier action. Resetting only
-	# the location keeps enough room on the smaller board for this transition.
+	# The 3x3 prototype keeps the animation but does not grant sprint yet.
+	_check(not bool(player.get("sprint_unlocked")), "Sprint starts locked on the 3x3 prototype.")
+	var controls_label := scene.get_node("HUD").get("_controls") as Label
+	_check(not controls_label.text.contains("Shift"), "The locked sprint is absent from the control guide.")
+	_place_player(first_tile.global_position + Vector3(0.0, 0.15, 0.0))
+	await _frames(24)
+	Input.action_press("move_right")
+	Input.action_press("sprint")
+	await _frames(36)
+	_check(Vector2(player.velocity.x, player.velocity.z).length() > 5.1
+		and Vector2(player.velocity.x, player.velocity.z).length() < 5.3
+		and float(player.get("sprint_blend")) < 0.001,
+		"Shift while locked retains normal running speed and pose.")
+	Input.action_release("move_right")
+	Input.action_release("sprint")
+	player.set("sprint_unlocked", true)
+	_check(controls_label.text.contains("Shift"), "Unlocking sprint displays its control hint.")
+
+	# Enter the ninja pose from the unchanged normal run. Keep each movement
+	# segment short, then relocate onto the first tile before the next transition.
 	_place_player(first_tile.global_position + Vector3(0.0, 0.15, 0.0))
 	await _frames(24)
 	Input.action_press("move_right")
 	await _frames(36)
-	Input.action_press("walk_modifier")
-	await _frames(45)
-	var walking_speed := Vector2(player.velocity.x, player.velocity.z).length()
-	_check(walking_speed > 1.7 and walking_speed < 1.9
-		and float(player.get("locomotion_blend")) > 0.9 and float(player.get("run_blend")) < 0.02,
-		"Holding Shift while moving slows to walking speed and blends from run into walk.")
-	var walking_pose := _bone_poses(skeleton)
+	Input.action_press("sprint")
+	await _frames(3)
+	var starting_sprint_blend: float = float(player.get("sprint_blend"))
+	_check(starting_sprint_blend > 0.0 and starting_sprint_blend < 0.7,
+		"Holding Shift while moving blends gradually into the ninja sprint pose.")
+	await _frames(21)
+	var sprinting_speed := Vector2(player.velocity.x, player.velocity.z).length()
+	_check(sprinting_speed > 5.9 and sprinting_speed <= 6.01
+		and float(player.get("sprint_blend")) > 0.95,
+		"Shift plus movement reaches the 6.0 m/s cap and the full ninja sprint pose.")
+	_check(absf(float(animation_tree.get("parameters/Sprint/blend_amount"))
+		- float(player.get("sprint_blend"))) < 0.001,
+		"The sprint blend drives the AnimationTree's Sprint blend node.")
+	var sprinting_pose := _bone_poses(skeleton)
 	await _frames(8)
-	_check(_poses_differ(walking_pose, _bone_poses(skeleton)),
-		"The walking cycle also changes the character's skeletal pose over time.")
+	_check(_poses_differ(sprinting_pose, _bone_poses(skeleton)),
+		"The ninja sprint animates over time instead of freezing the skeleton.")
+	player.set("sprint_unlocked", false)
+	_check(float(player.get("sprint_blend")) < 0.001
+		and float(animation_tree.get("parameters/Sprint/blend_amount")) < 0.001,
+		"Relocking immediately clears the ninja pose even while Shift is held.")
+	_place_player(first_tile.global_position + Vector3(0.0, 0.15, 0.0))
+	await _frames(36)
+	_check(Vector2(player.velocity.x, player.velocity.z).length() > 5.1
+		and Vector2(player.velocity.x, player.velocity.z).length() < 5.3
+		and float(player.get("sprint_blend")) < 0.001,
+		"Relocking returns to normal running even while Shift is held.")
+	player.set("sprint_unlocked", true)
+	_place_player(first_tile.global_position + Vector3(0.0, 0.15, 0.0))
+	await _frames(36)
+	Input.action_release("sprint")
+	await _frames(3)
+	_check(float(player.get("sprint_blend")) > 0.02 and float(player.get("sprint_blend")) < 0.95,
+		"Releasing Shift blends out of the ninja pose gradually.")
+	_place_player(first_tile.global_position + Vector3(0.0, 0.15, 0.0))
+	await _frames(36)
+	var returned_run_speed := Vector2(player.velocity.x, player.velocity.z).length()
+	_check(returned_run_speed > 5.1 and returned_run_speed < 5.3
+		and float(player.get("sprint_blend")) < 0.02 and float(player.get("run_blend")) > 0.95,
+		"Releasing Shift restores the original normal running speed and animation.")
 	Input.action_release("move_right")
-	Input.action_release("walk_modifier")
 	await _frames(45)
+	Input.action_press("sprint")
+	await _frames(30)
+	_check(float(player.get("sprint_blend")) < 0.02
+		and Vector2(player.velocity.x, player.velocity.z).length() < 0.05,
+		"Holding Shift without movement leaves the character idle.")
+	Input.action_release("sprint")
+	_place_player(Vector3(0.0, 3.0, 0.0))
+	await _frames(3)
+	Input.action_press("move_right")
+	Input.action_press("sprint")
+	await _frames(3)
+	_check(not player.is_on_floor() and float(player.get("sprint_blend")) < 0.02,
+		"Shift plus movement cannot enter the grounded sprint pose while airborne.")
+	Input.action_release("move_right")
+	Input.action_release("sprint")
+
+	# Disabling gameplay input must also leave the sprint pose and stop safely.
+	_place_player(first_tile.global_position + Vector3(0.0, 0.15, 0.0))
+	await _frames(24)
+	Input.action_press("move_right")
+	Input.action_press("sprint")
+	await _frames(36)
+	player.set("controls_enabled", false)
+	await _frames(45)
+	_check(float(player.get("sprint_blend")) < 0.02
+		and Vector2(player.velocity.x, player.velocity.z).length() < 0.05,
+		"Disabling controls stops movement and clears sprint even while Shift stays held.")
+	Input.action_release("move_right")
+	Input.action_release("sprint")
+	player.set("controls_enabled", true)
+	_place_player(first_tile.global_position + Vector3(0.0, 0.15, 0.0))
+	await _frames(24)
+	Input.action_press("move_right")
+	Input.action_press("sprint")
+	await _frames(36)
 
 	var escape_key := InputEventKey.new()
 	escape_key.physical_keycode = KEY_ESCAPE
 	escape_key.pressed = true
 	Input.parse_input_event(escape_key)
-	await _frames(3)
+	await _frames(45)
+	_check(float(player.get("sprint_blend")) < 0.02
+		and Vector2(player.velocity.x, player.velocity.z).length() < 0.05,
+		"Escape clears sprint and stops the character while movement keys remain held.")
 	var released_position := player.global_position
 	Input.action_press("move_right")
 	await _frames(30)
 	Input.action_release("move_right")
+	Input.action_release("sprint")
 	_check(not bool(player.get("mouse_captured"))
 		and player.global_position.distance_to(released_position) < 0.05,
 		"Escape releases the mouse and stops movement input.")
@@ -195,6 +292,16 @@ func _run() -> void:
 	_check(pitch.rotation_degrees.x <= 15.1 and pitch.rotation_degrees.x >= 14.8,
 		"Looking up stops at the camera pitch limit.")
 
+	# Reset an active sprint with the movement keys released in the same frame,
+	# so held input cannot immediately begin a new movement after respawning.
+	_place_player(Vector3(0.0, 0.15, 0.0))
+	await _frames(24)
+	Input.action_press("move_right")
+	Input.action_press("sprint")
+	await _frames(36)
+	_check(float(player.get("sprint_blend")) > 0.95, "Sprint can be entered again after recapturing the mouse.")
+	Input.action_release("move_right")
+	Input.action_release("sprint")
 	var reset_key := InputEventKey.new()
 	reset_key.physical_keycode = KEY_R
 	reset_key.pressed = true
@@ -203,6 +310,9 @@ func _run() -> void:
 	var spawn: Vector3 = player.get("spawn_point")
 	_check(Vector2(player.global_position.x - spawn.x, player.global_position.z - spawn.z).length() < 0.05,
 		"Pressing R returns the character to the starting tile.")
+	_check(float(player.get("sprint_blend")) < 0.001
+		and float(animation_tree.get("parameters/Sprint/blend_amount")) < 0.001,
+		"Reset immediately clears both the stored sprint blend and its animation parameter.")
 	reset_key = InputEventKey.new()
 	reset_key.physical_keycode = KEY_R
 	reset_key.pressed = false
@@ -225,6 +335,13 @@ func _place_player(position: Vector3) -> void:
 	player.global_position = position
 	player.velocity = Vector3.ZERO
 	player.reset_physics_interpolation()
+
+
+func _action_has_key(action: StringName, keycode: int) -> bool:
+	for event in InputMap.action_get_events(action):
+		if event is InputEventKey and (event.physical_keycode == keycode or event.keycode == keycode):
+			return true
+	return false
 
 
 func _mouse_motion(movement: Vector2) -> void:
@@ -271,7 +388,7 @@ func _check(condition: bool, description: String) -> void:
 
 
 func _finish() -> void:
-	for action in ["move_forward", "move_backward", "move_left", "move_right", "walk_modifier"]:
+	for action in ["move_forward", "move_backward", "move_left", "move_right", "sprint"]:
 		Input.action_release(action)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	print("Smoke test: %d checks, %d failures." % [checks, failures.size()])

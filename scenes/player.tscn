@@ -1,4 +1,4 @@
-[gd_scene load_steps=14 format=3]
+[gd_scene load_steps=17 format=3]
 
 [ext_resource type="Script" path="res://scripts/player.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/camera_rig.gd" id="2"]
@@ -24,10 +24,18 @@ animation = &"run_forward"
 
 [sub_resource type="AnimationNodeTimeScale" id="RunSpeed"]
 
+[sub_resource type="AnimationNodeAnimation" id="SprintAnimation"]
+animation = &"ninja_sprint"
+
+[sub_resource type="AnimationNodeTimeScale" id="SprintSpeed"]
+
 [sub_resource type="AnimationNodeBlend2" id="IdleWalk"]
 sync = true
 
 [sub_resource type="AnimationNodeBlend2" id="Locomotion"]
+sync = true
+
+[sub_resource type="AnimationNodeBlend2" id="Sprint"]
 sync = true
 
 [sub_resource type="AnimationNodeBlendTree" id="LocomotionTree"]
@@ -45,7 +53,13 @@ nodes/RunSpeed/node = SubResource("RunSpeed")
 nodes/RunSpeed/position = Vector2(220, 300)
 nodes/Locomotion/node = SubResource("Locomotion")
 nodes/Locomotion/position = Vector2(660, 0)
-node_connections = [&"output", 0, &"Locomotion", &"Locomotion", 0, &"IdleWalk", &"Locomotion", 1, &"RunSpeed", &"IdleWalk", 0, &"Idle", &"IdleWalk", 1, &"WalkSpeed", &"WalkSpeed", 0, &"Walk", &"RunSpeed", 0, &"Run"]
+nodes/NinjaSprint/node = SubResource("SprintAnimation")
+nodes/NinjaSprint/position = Vector2(0, 450)
+nodes/SprintSpeed/node = SubResource("SprintSpeed")
+nodes/SprintSpeed/position = Vector2(220, 450)
+nodes/Sprint/node = SubResource("Sprint")
+nodes/Sprint/position = Vector2(880, 0)
+node_connections = [&"output", 0, &"Sprint", &"Sprint", 0, &"Locomotion", &"Sprint", 1, &"SprintSpeed", &"SprintSpeed", 0, &"NinjaSprint", &"Locomotion", 0, &"IdleWalk", &"Locomotion", 1, &"RunSpeed", &"IdleWalk", 0, &"Idle", &"IdleWalk", 1, &"WalkSpeed", &"WalkSpeed", 0, &"Walk", &"RunSpeed", 0, &"Run"]
 
 [node name="Player" type="CharacterBody3D" groups=["player"]]
 position = Vector3(0, 0.12, 0)
@@ -69,8 +83,10 @@ anim_player = NodePath("../Visual/Character/AnimationPlayer")
 active = false
 parameters/IdleWalk/blend_amount = 0.0
 parameters/Locomotion/blend_amount = 0.0
+parameters/Sprint/blend_amount = 0.0
 parameters/WalkSpeed/scale = 1.09
 parameters/RunSpeed/scale = 1.0
+parameters/SprintSpeed/scale = 1.12
 
 [node name="CameraRig" type="Node3D" parent="."]
 position = Vector3(0, 1.65, 0)

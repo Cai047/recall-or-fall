@@ -2,6 +2,7 @@ extends CanvasLayer
 ## A small control guide for the movement prototype.
 
 var _capture_hint: Label
+var _controls: Label
 
 
 func _ready() -> void:
@@ -44,11 +45,17 @@ func _ready() -> void:
 	guide.add_theme_constant_override("separation", 5)
 	guide.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.add_child(guide)
-	var controls := _label("WASD / Arrows   Run\nHold Shift   Walk\nMouse   Look     R   Reset", 13)
-	guide.add_child(controls)
+	_controls = _label("", 13)
+	guide.add_child(_controls)
+	update_sprint_hint(false)
 	_capture_hint = _label("", 12)
 	_capture_hint.add_theme_color_override("font_color", Color("b9cddd"))
 	guide.add_child(_capture_hint)
+
+
+func update_sprint_hint(unlocked: bool) -> void:
+	var sprint_hint := "Hold Shift   Ninja sprint" if unlocked else ""
+	_controls.text = "WASD / Arrows   Move\n" + sprint_hint + ("\n" if unlocked else "") + "Mouse   Look     R   Reset"
 
 
 func update_capture_hint(captured: bool) -> void:

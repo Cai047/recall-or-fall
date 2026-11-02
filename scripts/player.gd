@@ -1,19 +1,32 @@
 class_name RecallPlayer
 extends CharacterBody3D
-## Camera-relative running with idle/walk/run clips from the original tutorial.
+## Camera-relative movement with smoothly blended regular and ninja running.
 ## The controller is intentionally small so Movement/Physics can extend it.
 
 signal mouse_capture_changed(captured: bool)
 signal respawned
+signal sprint_unlock_changed(unlocked: bool)
 
 @export var walk_speed: float = 1.8
 @export var run_speed: float = 5.2
+@export var sprint_speed: float = 6.0
+# Reserved for the level system: keep locked on 3x3, unlock from 4x4 onward.
+@export var sprint_unlocked: bool = false:
+	set(value):
+		if sprint_unlocked == value:
+			return
+		sprint_unlocked = value
+		if not value and is_node_ready():
+			sprint_blend = 0.0
+			animation_tree.set("parameters/Sprint/blend_amount", 0.0)
+		sprint_unlock_changed.emit(value)
 @export var acceleration: float = 16.0
 @export var braking: float = 20.0
 @export var turn_smoothing: float = 10.0
 @export var animation_smoothing: float = 10.0
 @export var walk_animation_speed: float = 1.09
 @export var run_animation_speed: float = 1.0
+@export var sprint_animation_speed: float = 1.12
 @export var gravity: float = 22.0
 @export var respawn_height: float = -14.0
 @export var spawn_point: Vector3 = Vector3(0, 0.12, 0)
@@ -27,16 +40,18 @@ var controls_enabled: bool = true
 var mouse_captured: bool = false
 var locomotion_blend: float = 0.0
 var run_blend: float = 0.0
+var sprint_blend: float = 0.0
 
 
 func _ready() -> void:
 	floor_snap_length = 0.25
-	for animation_name in [&"idle", &"walk_forward", &"run_forward"]:
+	for animation_name in [&"idle", &"walk_forward", &"run_forward", &"ninja_sprint"]:
 		animation_player.get_animation(animation_name).loop_mode = Animation.LOOP_LINEAR
 	animation_player.stop()
 	animation_tree.active = true
 	animation_tree.set("parameters/WalkSpeed/scale", walk_animation_speed)
 	animation_tree.set("parameters/RunSpeed/scale", run_animation_speed)
+	animation_tree.set("parameters/SprintSpeed/scale", sprint_animation_speed)
 	set_mouse_captured(true)
 
 
@@ -60,7 +75,9 @@ func _physics_process(delta: float) -> void:
 	if controls_enabled and mouse_captured:
 		input_vector = Input.get_vector("move_left", "move_right", "move_forward", "move_backward")
 	var direction := camera_rig.movement_direction(input_vector)
-	var speed := walk_speed if Input.is_action_pressed("walk_modifier") else run_speed
+	# The animation is preserved, but Shift only works after the level unlocks it.
+	var wants_sprint := sprint_unlocked and not direction.is_zero_approx() and is_on_floor() and Input.is_action_pressed("sprint")
+	var speed := sprint_speed if wants_sprint else run_speed
 	var desired := direction * speed
 	var rate := acceleration if not direction.is_zero_approx() else braking
 	velocity.x = move_toward(velocity.x, desired.x, rate * delta)
@@ -79,8 +96,11 @@ func _physics_process(delta: float) -> void:
 	locomotion_blend = lerpf(locomotion_blend, target_blend, 1.0 - exp(-animation_smoothing * delta))
 	var target_run_blend := smoothstep(walk_speed, run_speed, horizontal_speed) if is_on_floor() else 0.0
 	run_blend = lerpf(run_blend, target_run_blend, 1.0 - exp(-animation_smoothing * delta))
+	var target_sprint_blend := 1.0 if wants_sprint and is_on_floor() else 0.0
+	sprint_blend = lerpf(sprint_blend, target_sprint_blend, 1.0 - exp(-animation_smoothing * delta))
 	animation_tree.set("parameters/IdleWalk/blend_amount", locomotion_blend)
 	animation_tree.set("parameters/Locomotion/blend_amount", run_blend)
+	animation_tree.set("parameters/Sprint/blend_amount", sprint_blend)
 	if global_position.y < respawn_height:
 		reset_to_spawn()
 
@@ -96,7 +116,9 @@ func reset_to_spawn() -> void:
 	velocity = Vector3.ZERO
 	locomotion_blend = 0.0
 	run_blend = 0.0
+	sprint_blend = 0.0
 	animation_tree.set("parameters/IdleWalk/blend_amount", 0.0)
 	animation_tree.set("parameters/Locomotion/blend_amount", 0.0)
+	animation_tree.set("parameters/Sprint/blend_amount", 0.0)
 	reset_physics_interpolation()
 	respawned.emit()
