@@ -1,16 +1,21 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene format=3 uid="uid://dry624a6mlay7"]
 
 [ext_resource type="PackedScene" path="res://scenes/arena.tscn" id="1"]
 [ext_resource type="PackedScene" path="res://scenes/player.tscn" id="2"]
-[ext_resource type="Script" path="res://scripts/main.gd" id="3"]
-[ext_resource type="Script" path="res://scripts/hud.gd" id="4"]
+[ext_resource type="Script" uid="uid://hsjo8tg06cl8" path="res://scripts/main.gd" id="3"]
+[ext_resource type="Script" uid="uid://oyiivos0kq36" path="res://scripts/hud.gd" id="4"]
+[ext_resource type="Script" uid="uid://ceejdxbx2mp5y" path="res://scripts/round_controller.gd" id="5"]
 
-[node name="RecallOrFall" type="Node3D"]
+[node name="RecallOrFall" type="Node3D" unique_id=1590807115]
 script = ExtResource("3")
 
-[node name="Arena" parent="." instance=ExtResource("1")]
+[node name="Arena" parent="." unique_id=1965084069 instance=ExtResource("1")]
 
-[node name="Player" parent="." instance=ExtResource("2")]
+[node name="Player" parent="." unique_id=1310028833 instance=ExtResource("2")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.12, 0)
 
-[node name="HUD" type="CanvasLayer" parent="."]
+[node name="HUD" type="CanvasLayer" parent="." unique_id=1808227953]
 script = ExtResource("4")
+
+[node name="RoundController" type="Node" parent="." unique_id=952649792]
+script = ExtResource("5")

@@ -4,6 +4,8 @@ class_name SkyArena
 ## A small, solid practice board floating above the clouds.
 ## Tile tops are at local y = 0 so any player controller can use this scene.
 
+const HIDDEN_COLOR := Color("828991")
+
 @export_range(1, 7, 1) var grid_size: int = 3
 @export_range(1.5, 8.0, 0.1) var tile_size: float = 3.7
 @export_range(0.0, 0.12, 0.005) var tile_gap: float = 0.025
@@ -21,6 +23,7 @@ const TILE_NAMES: Array[String] = [
 ]
 
 var _tiles: Dictionary = {}
+var _tile_color_ids := PackedInt32Array()
 
 
 func _ready() -> void:
@@ -31,6 +34,18 @@ func _ready() -> void:
 
 func get_arena_width() -> float:
 	return grid_size * tile_size + (grid_size - 1) * tile_gap
+
+
+func get_color_ids() -> PackedInt32Array:
+	return PackedInt32Array(range(TILE_COLORS.size()))
+
+
+func get_color(color_id: int) -> Color:
+	return TILE_COLORS[color_id] if color_id >= 0 and color_id < TILE_COLORS.size() else Color.TRANSPARENT
+
+
+func get_color_name(color_id: int) -> String:
+	return TILE_NAMES[color_id] if color_id >= 0 and color_id < TILE_NAMES.size() else ""
 
 
 func get_tile_at_position(world_position: Vector3) -> Vector2i:
@@ -53,13 +68,13 @@ func get_tile_at_position(world_position: Vector3) -> Vector2i:
 func get_tile_color(tile_coords: Vector2i) -> Color:
 	if not _tiles.has(tile_coords):
 		return Color.TRANSPARENT
-	return TILE_COLORS[_color_index(tile_coords)]
+	return get_color(_color_index(tile_coords))
 
 
 func get_tile_color_name(tile_coords: Vector2i) -> String:
 	if not _tiles.has(tile_coords):
 		return ""
-	return TILE_NAMES[_color_index(tile_coords)]
+	return get_color_name(_color_index(tile_coords))
 
 
 func get_tile_body(tile_coords: Vector2i) -> StaticBody3D:
@@ -67,7 +82,43 @@ func get_tile_body(tile_coords: Vector2i) -> StaticBody3D:
 
 
 func _color_index(tile_coords: Vector2i) -> int:
+	if not _tile_color_ids.is_empty():
+		return _tile_color_ids[tile_coords.y * grid_size + tile_coords.x]
 	return (tile_coords.y * grid_size + tile_coords.x) % TILE_COLORS.size()
+
+
+func apply_layout(board_size: int, color_ids: PackedInt32Array) -> bool:
+	if board_size < 1 or color_ids.size() != board_size * board_size:
+		return false
+	for color_id in color_ids:
+		if color_id < 0 or color_id >= TILE_COLORS.size():
+			return false
+	grid_size = board_size
+	_tile_color_ids = color_ids.duplicate()
+	var old_board := get_node("ColorTiles")
+	remove_child(old_board)
+	old_board.queue_free()
+	_tiles.clear()
+	_build_board()
+	return true
+
+
+func set_colors_visible(show_colors: bool) -> void:
+	for coords in _tiles:
+		var tile: StaticBody3D = _tiles[coords]
+		var color: Color = get_tile_color(coords) if show_colors else HIDDEN_COLOR
+		var frame := tile.get_node("Frame") as MeshInstance3D
+		var top := tile.get_node("Top") as MeshInstance3D
+		(frame.material_override as StandardMaterial3D).albedo_color = color.darkened(0.38)
+		(top.material_override as StandardMaterial3D).albedo_color = color
+
+
+func keep_matching_tiles(target_color_id: int) -> void:
+	for coords in _tiles:
+		var tile: StaticBody3D = _tiles[coords]
+		var matches := _color_index(coords) == target_color_id
+		tile.visible = matches
+		tile.collision_layer = 1 if matches else 0
 
 
 func _build_board() -> void:
@@ -79,14 +130,15 @@ func _build_board() -> void:
 	for row in range(grid_size):
 		for column in range(grid_size):
 			var coords := Vector2i(column, row)
-			var color: Color = TILE_COLORS[_color_index(coords)]
+			var color_id := _color_index(coords)
+			var color := get_color(color_id)
 			var tile := StaticBody3D.new()
 			tile.name = "Tile_%d_%d" % [column, row]
 			tile.position = Vector3((column - half_grid) * pitch, 0.0, (row - half_grid) * pitch)
 			tile.collision_layer = 1
 			tile.collision_mask = 0
 			tile.set_meta("tile_coordinates", coords)
-			tile.set_meta("color_name", TILE_NAMES[_color_index(coords)])
+			tile.set_meta("color_name", get_color_name(color_id))
 			board.add_child(tile)
 			_tiles[coords] = tile
 
@@ -101,10 +153,10 @@ func _build_board() -> void:
 			# Thin flat panels with fine dark seams match the color-board reference.
 			var frame_material := _material(color.darkened(0.38))
 			_add_box(tile, Vector3(tile_size, TILE_THICKNESS - TOP_THICKNESS, tile_size),
-				Vector3(0.0, -(TILE_THICKNESS + TOP_THICKNESS) * 0.5, 0.0), frame_material)
+				Vector3(0.0, -(TILE_THICKNESS + TOP_THICKNESS) * 0.5, 0.0), frame_material).name = "Frame"
 			_add_box(tile, Vector3(tile_size - TOP_INSET * 2.0, TOP_THICKNESS,
 				tile_size - TOP_INSET * 2.0),
-				Vector3(0.0, -TOP_THICKNESS * 0.5, 0.0), _material(color))
+				Vector3(0.0, -TOP_THICKNESS * 0.5, 0.0), _material(color)).name = "Top"
 
 
 func _build_sky() -> void:
