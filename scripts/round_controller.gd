@@ -30,12 +30,7 @@ signal round_finished(result: Result)
 @export_group("Round settings")
 @export var rounds_enabled: bool = true
 @export var grid_size: int = 3
-# Arena color IDs, one row at a time. Colors and names stay in the arena.
-@export var tile_color_ids: PackedInt32Array = PackedInt32Array([
-	0, 1, 2,
-	3, 0, 1,
-	4, 3, 0
-])
+@export var color_count: int = 3 # first n colors from existing colors in arena
 @export var ready_seconds: float = 2.0
 @export var memorize_seconds: float = 6.0
 @export var move_seconds: float = 5.0
@@ -47,6 +42,7 @@ var memorize_elapsed: float = 0.0
 var move_elapsed: float = 0.0
 var movement_allowed: bool = false
 var result: Result
+var tile_color_ids := PackedInt32Array() # get arena color IDS
 
 var colors_visible: bool:
 	get:
@@ -91,12 +87,13 @@ func _process(delta: float) -> void:
 		Phase.READY:
 			_set_movement_allowed(true)
 			if first_frame:
-				# Restore the board and player for a new attempt.
+				# Generate new board and reset the player
 				target_color_id = -1
 				result = null
 				memorize_elapsed = 0.0
 				move_elapsed = 0.0
 				seconds_remaining = ready_seconds
+				_generate_layout()
 				_arena.apply_layout(grid_size, tile_color_ids)
 				_arena.set_colors_visible(true)
 				var center := floori(grid_size * 0.5)
@@ -176,6 +173,16 @@ func _process(delta: float) -> void:
 			return
 
 	_publish_state()
+
+
+func _generate_layout() -> void:
+	var colors := _arena.get_color_ids().slice(0, color_count)
+	var layout: Array[int] = []
+	# Repeat colors evenly, then randomize their positions.
+	for index in range(grid_size * grid_size):
+		layout.append(colors[index % colors.size()])
+	layout.shuffle()
+	tile_color_ids = PackedInt32Array(layout)
 
 
 # Run the new phase setup immediately
