@@ -59,7 +59,7 @@ func _ready() -> void:
 	_round_status = VBoxContainer.new()
 	_round_status.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	guide.add_child(_round_status)
-	_phase = _label("Phase: READY", 17)
+	_phase = _label("Level 1   Phase: READY", 17)
 	_round_status.add_child(_phase)
 	_target_row = HBoxContainer.new()
 	_target_row.add_theme_constant_override("separation", 8)
@@ -86,7 +86,7 @@ func _ready() -> void:
 func update_sprint_hint(unlocked: bool) -> void:
 	_sprint_unlocked = unlocked
 	var sprint_hint := "Hold Shift   Ninja sprint" if unlocked else ""
-	var reset_hint := "Retry round" if _round_mode else "Reset"
+	var reset_hint := "Retry / Continue" if _round_mode else "Reset"
 	_controls.text = "WASD / Arrows   Move\n" + sprint_hint + ("\n" if unlocked else "") + "Mouse   Look     R   " + reset_hint
 
 
@@ -98,7 +98,7 @@ func set_round_mode(enabled: bool) -> void:
 
 func update_round(controller: Controller, target_color: Color, target_color_name: String) -> void:
 	var countdown := "   %ds" % ceili(controller.seconds_remaining) if controller.seconds_remaining > 0.0 else ""
-	_phase.text = "Phase: " + Controller.Phase.keys()[controller.phase] + countdown
+	_phase.text = "Level %d   Phase: %s%s" % [controller.level, Controller.Phase.keys()[controller.phase], countdown]
 	_target_row.visible = controller.target_color_id >= 0
 	_target_swatch.color = target_color
 	_target_name.text = "Target: " + target_color_name
@@ -111,7 +111,8 @@ func update_round(controller: Controller, target_color: Color, target_color_name
 			Result.Reason.AIRBORNE: "You weren't on the ground.",
 			Result.Reason.FELL: "You fell.",
 		}
-		_feedback.text = messages[controller.result.reason] + " R to retry."
+		_feedback.text = "Correct! Next level in %ds." % ceili(controller.seconds_remaining) if controller.result.passed \
+			else messages[controller.result.reason] + " R to retry."
 
 
 func update_capture_hint(captured: bool) -> void:

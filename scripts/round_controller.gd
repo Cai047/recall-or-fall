@@ -1,6 +1,6 @@
 class_name RoundController
 extends Node
-# one round using the arena, player, and HUD supplied by main.gd.
+# Levels using the arena, player, and HUD supplied by main.gd.
 
 class Result:
 	extends RefCounted
@@ -36,6 +36,7 @@ signal round_finished(result: Result)
 @export var move_seconds: float = 5.0
 
 var phase: Phase = Phase.READY
+var level: int = 1
 var seconds_remaining: float = 0.0
 var target_color_id: int = -1
 var memorize_elapsed: float = 0.0
@@ -75,6 +76,14 @@ func start_round() -> void:
 
 
 func restart_round() -> void:
+	if result != null and result.passed:
+		level += 1
+		# 2/3 chance to increase grid size
+		# 1/3 chance to increase color count
+		if color_count >= 7 or randi_range(1, 3) < 3:
+			grid_size += 1
+		else:
+			color_count += 1
 	start_round()
 
 
@@ -165,11 +174,17 @@ func _process(delta: float) -> void:
 		Phase.RESULT:
 			_set_movement_allowed(true)
 			if first_frame:
+				seconds_remaining = 2.0 if result.passed else 0.0
 				_arena.set_colors_visible(true)
 				_arena.keep_matching_tiles(target_color_id)
 				_publish_state()
 				round_finished.emit(result)
-			# Stay here until R starts another attempt.
+			elif result.passed:
+				seconds_remaining = maxf(0.0, seconds_remaining - delta)
+				if seconds_remaining == 0.0:
+					restart_round()
+				else:
+					_publish_state()
 			return
 
 	_publish_state()
