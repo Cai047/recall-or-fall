@@ -1,0 +1,250 @@
+class_name RoundController
+extends Node
+# Levels using the arena, player, and HUD supplied by main.gd.
+
+class Result:
+	extends RefCounted
+
+	enum Reason { CORRECT, WRONG_COLOR, NO_TILE, AIRBORNE, FELL }
+
+	var target_color_id: int
+	var selected_tile: Vector2i
+	var reason: Reason
+	var memorize_elapsed: float
+	var move_elapsed: float
+
+	var passed: bool:
+		get:
+			return reason == Reason.CORRECT
+
+	var active_elapsed: float:
+		get:
+			return memorize_elapsed + move_elapsed
+
+
+enum Phase { READY, MEMORIZE, HIDE, MOVE, CHECK, RESULT }
+
+signal state_changed
+signal round_finished(result: Result)
+
+@export_group("Round settings")
+@export var rounds_enabled: bool = true
+@export var grid_size: int = 3
+@export var color_count: int = 3 # first n colors from existing colors in arena
+@export var ready_seconds: float = 2.0
+@export var memorize_seconds: float = 6.0
+@export var move_seconds: float = 5.0
+
+var phase: Phase = Phase.READY
+var level: int = 1
+var seconds_remaining: float = 0.0
+var target_color_id: int = -1
+var memorize_elapsed: float = 0.0
+var move_elapsed: float = 0.0
+var movement_allowed: bool = false
+var result: Result
+var tile_color_ids := PackedInt32Array() # get arena color IDS
+
+var colors_visible: bool:
+	get:
+		return phase in [Phase.READY, Phase.MEMORIZE, Phase.RESULT]
+
+var _phase_just_changed: bool = false
+var _arena: SkyArena
+var _player: RecallPlayer
+var _hud: CanvasLayer
+
+
+func initialize(arena: SkyArena, player: RecallPlayer, hud: CanvasLayer) -> void:
+	_arena = arena
+	_player = player
+	_hud = hud
+	_hud.set_round_mode(rounds_enabled)
+	if not rounds_enabled:
+		set_process(false)
+		return
+	_player.reset_managed_externally = true
+	_player.reset_requested.connect(restart_round)
+	_player.fell.connect(_on_player_fell)
+	_player.mouse_capture_changed.connect(_on_capture_changed)
+	_on_capture_changed(_player.mouse_captured)
+	start_round()
+
+
+func start_round() -> void:
+	_change_phase(Phase.READY)
+
+
+func restart_round() -> void:
+	if result != null and result.passed:
+		level += 1
+		# 2/3 chance to increase grid size
+		# 1/3 chance to increase color count
+		if color_count >= 7 or randi_range(1, 3) < 3:
+			grid_size += 1
+		else:
+			color_count += 1
+	start_round()
+
+
+# Each phase declares movement first, sets up once, then counts down or wait.
+func _process(delta: float) -> void:
+	var first_frame := _phase_just_changed
+	_phase_just_changed = false
+
+	match phase:
+		Phase.READY:
+			_set_movement_allowed(true)
+			if first_frame:
+				# Generate new board and reset the player
+				target_color_id = -1
+				result = null
+				memorize_elapsed = 0.0
+				move_elapsed = 0.0
+				seconds_remaining = ready_seconds
+				_generate_layout()
+				_arena.apply_layout(grid_size, tile_color_ids)
+				_arena.set_colors_visible(true)
+				var center := floori(grid_size * 0.5)
+				var spawn_tile := _arena.get_tile_body(Vector2i(center, center))
+				_player.spawn_point = spawn_tile.global_position + Vector3.UP * 0.12
+				_player.reset_to_spawn()
+				_player.set_physics_process(true)
+			else:
+				seconds_remaining = maxf(0.0, seconds_remaining - delta)
+				if seconds_remaining == 0.0:
+					_change_phase(Phase.MEMORIZE)
+					return
+
+		Phase.MEMORIZE:
+			_set_movement_allowed(false)
+			if first_frame:
+				# Keep board visible
+				seconds_remaining = memorize_seconds
+				_arena.set_colors_visible(true)
+			else:
+				seconds_remaining = maxf(0.0, seconds_remaining - delta)
+				memorize_elapsed = memorize_seconds - seconds_remaining
+				if seconds_remaining == 0.0:
+					_change_phase(Phase.HIDE)
+					return
+
+		Phase.HIDE:
+			_set_movement_allowed(false)
+			if first_frame:
+				_arena.set_colors_visible(false)
+			else:
+				# Show the gray board for one frame before revealing target color
+				_change_phase(Phase.MOVE)
+				return
+
+		Phase.MOVE:
+			_set_movement_allowed(true)
+			if first_frame:
+				# Choose equally among the distinct colors on this board.
+				var colors: Array[int] = []
+				for color_id in tile_color_ids:
+					if not colors.has(color_id):
+						colors.append(color_id)
+				target_color_id = colors.pick_random()
+				seconds_remaining = move_seconds
+			else:
+				seconds_remaining = maxf(0.0, seconds_remaining - delta)
+				move_elapsed = move_seconds - seconds_remaining
+				if seconds_remaining == 0.0:
+					_change_phase(Phase.CHECK)
+					return
+
+		Phase.CHECK:
+			_set_movement_allowed(false)
+			# Read the player's position before removing any tiles.
+			_publish_state()
+			var tile := _arena.get_tile_at_position(_player.global_position)
+			var color_id := color_id_at(tile)
+			var reason := Result.Reason.CORRECT
+			if color_id == -1:
+				reason = Result.Reason.NO_TILE
+			elif not _player.is_on_floor():
+				reason = Result.Reason.AIRBORNE
+			elif color_id != target_color_id:
+				reason = Result.Reason.WRONG_COLOR
+			_finish_round(reason, tile)
+			return
+
+		Phase.RESULT:
+			_set_movement_allowed(true)
+			if first_frame:
+				seconds_remaining = 2.0 if result.passed else 0.0
+				_arena.set_colors_visible(true)
+				_arena.keep_matching_tiles(target_color_id)
+				_publish_state()
+				round_finished.emit(result)
+			elif result.passed:
+				seconds_remaining = maxf(0.0, seconds_remaining - delta)
+				if seconds_remaining == 0.0:
+					restart_round()
+				else:
+					_publish_state()
+			return
+
+	_publish_state()
+
+
+func _generate_layout() -> void:
+	var colors := _arena.get_color_ids().slice(0, color_count)
+	var layout: Array[int] = []
+	# Repeat colors evenly, then randomize their positions.
+	for index in range(grid_size * grid_size):
+		layout.append(colors[index % colors.size()])
+	layout.shuffle()
+	tile_color_ids = PackedInt32Array(layout)
+
+
+# Run the new phase setup immediately
+func _change_phase(next_phase: Phase) -> void:
+	phase = next_phase
+	seconds_remaining = 0.0
+	_phase_just_changed = true
+	_process(0.0)
+
+
+func _finish_round(reason: Result.Reason, tile: Vector2i = Vector2i(-1, -1)) -> void:
+	result = Result.new()
+	result.target_color_id = target_color_id
+	result.selected_tile = tile
+	result.reason = reason
+	result.memorize_elapsed = memorize_elapsed
+	result.move_elapsed = move_elapsed
+	_change_phase(Phase.RESULT)
+
+
+func color_id_at(tile: Vector2i) -> int:
+	if tile.x < 0 or tile.y < 0 or tile.x >= grid_size or tile.y >= grid_size:
+		return -1
+	return tile_color_ids[tile.y * grid_size + tile.x]
+
+
+func _publish_state() -> void:
+	_hud.update_round(self, _arena.get_color(target_color_id), _arena.get_color_name(target_color_id))
+	state_changed.emit()
+
+
+func _set_movement_allowed(allowed: bool) -> void:
+	movement_allowed = allowed
+	_player.controls_enabled = allowed and _player.mouse_captured
+	if not _player.controls_enabled:
+		_player.velocity.x = 0.0
+		_player.velocity.z = 0.0
+
+
+func _on_player_fell() -> void:
+	if phase == Phase.MOVE:
+		_finish_round(Result.Reason.FELL)
+	# Stop below the board so no inf fall
+	_player.velocity = Vector3.ZERO
+	_player.set_physics_process(false)
+
+
+func _on_capture_changed(captured: bool) -> void:
+	set_process(captured)
+	_set_movement_allowed(movement_allowed)

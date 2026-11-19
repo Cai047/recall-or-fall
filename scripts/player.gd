@@ -6,6 +6,8 @@ extends CharacterBody3D
 signal mouse_capture_changed(captured: bool)
 signal respawned
 signal sprint_unlock_changed(unlocked: bool)
+signal reset_requested
+signal fell
 
 @export var walk_speed: float = 1.8
 @export var run_speed: float = 5.2
@@ -30,6 +32,7 @@ signal sprint_unlock_changed(unlocked: bool)
 @export var gravity: float = 22.0
 @export var respawn_height: float = -14.0
 @export var spawn_point: Vector3 = Vector3(0, 0.12, 0)
+@export var reset_managed_externally: bool = false
 
 @onready var visual: Node3D = $Visual
 @onready var camera_rig: RecallCamera = $CameraRig
@@ -41,6 +44,7 @@ var mouse_captured: bool = false
 var locomotion_blend: float = 0.0
 var run_blend: float = 0.0
 var sprint_blend: float = 0.0
+var _fall_reported: bool = false
 
 
 func _ready() -> void:
@@ -61,8 +65,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
 		set_mouse_captured(true)
-	elif event.is_action_pressed("reset_player"):
-		reset_to_spawn()
+	elif event.is_action_pressed("reset_player") and not event.is_echo():
+		if reset_managed_externally:
+			reset_requested.emit()
+		else:
+			reset_to_spawn()
+		get_viewport().set_input_as_handled()
 
 
 func _notification(what: int) -> void:
@@ -101,8 +109,11 @@ func _physics_process(delta: float) -> void:
 	animation_tree.set("parameters/IdleWalk/blend_amount", locomotion_blend)
 	animation_tree.set("parameters/Locomotion/blend_amount", run_blend)
 	animation_tree.set("parameters/Sprint/blend_amount", sprint_blend)
-	if global_position.y < respawn_height:
-		reset_to_spawn()
+	if global_position.y < respawn_height and not _fall_reported:
+		_fall_reported = true
+		fell.emit()
+		if not reset_managed_externally:
+			reset_to_spawn()
 
 
 func set_mouse_captured(captured: bool) -> void:
@@ -112,6 +123,7 @@ func set_mouse_captured(captured: bool) -> void:
 
 
 func reset_to_spawn() -> void:
+	_fall_reported = false
 	global_position = spawn_point
 	velocity = Vector3.ZERO
 	locomotion_blend = 0.0
