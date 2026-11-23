@@ -12,7 +12,7 @@ signal fell
 @export var walk_speed: float = 1.8
 @export var run_speed: float = 5.2
 @export var sprint_speed: float = 6.0
-# Reserved for the level system: keep locked on 3x3, unlock from 4x4 onward.
+# The game updates this flag from the current board size.
 @export var sprint_unlocked: bool = false:
 	set(value):
 		if sprint_unlocked == value:

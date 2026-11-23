@@ -8,6 +8,7 @@
 
 [ext_resource type="PackedScene" path="res://scenes/round_reveal.tscn" id="6"]
 [ext_resource type="PackedScene" path="res://scenes/success_feedback.tscn" id="7"]
+[ext_resource type="PackedScene" path="res://scenes/sprint_unlock_notice.tscn" id="8"]
 
 [node name="RecallOrFall" type="Node3D" unique_id=1590807115]
 script = ExtResource("3")
@@ -26,3 +27,5 @@ script = ExtResource("5")
 [node name="RoundReveal" parent="." instance=ExtResource("6")]
 
 [node name="SuccessFeedback" parent="." instance=ExtResource("7")]
+
+[node name="SprintUnlockNotice" parent="." instance=ExtResource("8")]
