@@ -3,12 +3,14 @@ extends Node3D
 
 const Controller = preload("res://scripts/round_controller.gd")
 const RoundReveal = preload("res://scripts/round_reveal.gd")
+const SuccessFeedback = preload("res://scripts/success_feedback.gd")
 
 @onready var arena: SkyArena = $Arena
 @onready var player: RecallPlayer = $Player
 @onready var hud: CanvasLayer = $HUD
 @onready var round_controller: Controller = $RoundController
 @onready var round_reveal: RoundReveal = $RoundReveal
+@onready var success_feedback: SuccessFeedback = $SuccessFeedback
 
 
 func _ready() -> void:
@@ -19,3 +21,16 @@ func _ready() -> void:
 	round_controller.initialize(arena, player, hud)
 	round_controller.restart_countdown_changed.connect(round_reveal.darken_before_restart)
 	player.respawned.connect(round_reveal.reveal_board)
+	round_controller.round_finished.connect(_show_success_feedback)
+	player.respawned.connect(success_feedback.clear)
+
+
+func _show_success_feedback(result: Controller.Result) -> void:
+	if not result.passed:
+		return
+	var tile := arena.get_tile_body(result.selected_tile)
+	if tile == null:
+		return
+	var feet := player.global_position
+	feet.y = tile.global_position.y
+	success_feedback.play_at(feet)
