@@ -44,12 +44,15 @@ var mouse_captured: bool = false
 var locomotion_blend: float = 0.0
 var run_blend: float = 0.0
 var sprint_blend: float = 0.0
+var _has_ground_contact: bool = false
+var _falling: bool = false
+var _fall_blend: float = 0.0
 var _fall_reported: bool = false
 
 
 func _ready() -> void:
 	floor_snap_length = 0.25
-	for animation_name in [&"idle", &"walk_forward", &"run_forward", &"ninja_sprint"]:
+	for animation_name in [&"idle", &"walk_forward", &"run_forward", &"ninja_sprint", &"fall_down"]:
 		animation_player.get_animation(animation_name).loop_mode = Animation.LOOP_LINEAR
 	animation_player.stop()
 	animation_tree.active = true
@@ -100,15 +103,26 @@ func _physics_process(delta: float) -> void:
 	if horizontal_speed > 0.15:
 		# Face the actual travel direction, including the brief acceleration turn.
 		visual.rotation.y = lerp_angle(visual.rotation.y, atan2(velocity.x, velocity.z), 1.0 - exp(-turn_smoothing * delta))
-	var target_blend := clampf(horizontal_speed / walk_speed, 0.0, 1.0) if is_on_floor() else 0.0
-	locomotion_blend = lerpf(locomotion_blend, target_blend, 1.0 - exp(-animation_smoothing * delta))
-	var target_run_blend := smoothstep(walk_speed, run_speed, horizontal_speed) if is_on_floor() else 0.0
-	run_blend = lerpf(run_blend, target_run_blend, 1.0 - exp(-animation_smoothing * delta))
-	var target_sprint_blend := 1.0 if wants_sprint and is_on_floor() else 0.0
-	sprint_blend = lerpf(sprint_blend, target_sprint_blend, 1.0 - exp(-animation_smoothing * delta))
+	var grounded := is_on_floor()
+	if grounded:
+		_has_ground_contact = true
+	var blend_weight := 1.0 - exp(-animation_smoothing * delta)
+	var target_blend := clampf(horizontal_speed / walk_speed, 0.0, 1.0) if grounded else 0.0
+	locomotion_blend = lerpf(locomotion_blend, target_blend, blend_weight)
+	var target_run_blend := smoothstep(walk_speed, run_speed, horizontal_speed) if grounded else 0.0
+	run_blend = lerpf(run_blend, target_run_blend, blend_weight)
+	var target_sprint_blend := 1.0 if wants_sprint and grounded else 0.0
+	sprint_blend = lerpf(sprint_blend, target_sprint_blend, blend_weight)
+	# A fresh spawn settles onto the tile before an airborne pose can play.
+	var falling := _has_ground_contact and not grounded and velocity.y <= 0.0
+	if falling and not _falling:
+		animation_tree.set("parameters/FallStart/seek_request", 0.0)
+	_falling = falling
+	_fall_blend = lerpf(_fall_blend, 1.0 if falling else 0.0, blend_weight)
 	animation_tree.set("parameters/IdleWalk/blend_amount", locomotion_blend)
 	animation_tree.set("parameters/Locomotion/blend_amount", run_blend)
 	animation_tree.set("parameters/Sprint/blend_amount", sprint_blend)
+	animation_tree.set("parameters/Fall/blend_amount", _fall_blend)
 	if global_position.y < respawn_height and not _fall_reported:
 		_fall_reported = true
 		fell.emit()
@@ -123,6 +137,9 @@ func set_mouse_captured(captured: bool) -> void:
 
 
 func reset_to_spawn() -> void:
+	_has_ground_contact = false
+	_falling = false
+	_fall_blend = 0.0
 	_fall_reported = false
 	global_position = spawn_point
 	velocity = Vector3.ZERO
@@ -132,5 +149,6 @@ func reset_to_spawn() -> void:
 	animation_tree.set("parameters/IdleWalk/blend_amount", 0.0)
 	animation_tree.set("parameters/Locomotion/blend_amount", 0.0)
 	animation_tree.set("parameters/Sprint/blend_amount", 0.0)
+	animation_tree.set("parameters/Fall/blend_amount", 0.0)
 	reset_physics_interpolation()
 	respawned.emit()

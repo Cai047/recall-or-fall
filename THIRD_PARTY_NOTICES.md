@@ -66,3 +66,12 @@ asset was taken from the Naruto reference image.
 The new clip is imported as `ninja_sprint`; the existing source credits and
 upstream Unlicense are retained. Details are recorded in
 `assets/character/sky_ninja.provenance.json`.
+
+## Sky ninja falling animation
+
+The active sky ninja includes a new AI-assisted falling clip, `fall_down-loop`,
+authored from new skeletal keyframes on the existing Tripo rig. Its arms reach
+for balance as the knees alternate, while Godot physics moves the character
+downward. The tutorial's supplied falling pose is retained in the unmodified
+tutorial model for reference. The existing locomotion and sprint credits still
+apply.
