@@ -4,6 +4,8 @@ class_name SkyArena
 ## A small, solid practice board floating above the clouds.
 ## Tile tops are at local y = 0 so any player controller can use this scene.
 
+const BoardTile = preload("res://scripts/board_tile.gd")
+
 const HIDDEN_COLOR := Color("828991")
 
 @export_range(1, 7, 1) var grid_size: int = 3
@@ -93,13 +95,14 @@ func apply_layout(board_size: int, color_ids: PackedInt32Array) -> bool:
 	for color_id in color_ids:
 		if color_id < 0 or color_id >= TILE_COLORS.size():
 			return false
+	var animate_entry := not _tile_color_ids.is_empty()
 	grid_size = board_size
 	_tile_color_ids = color_ids.duplicate()
 	var old_board := get_node("ColorTiles")
 	remove_child(old_board)
 	old_board.queue_free()
 	_tiles.clear()
-	_build_board()
+	_build_board(animate_entry)
 	return true
 
 
@@ -115,13 +118,13 @@ func set_colors_visible(show_colors: bool) -> void:
 
 func keep_matching_tiles(target_color_id: int) -> void:
 	for coords in _tiles:
-		var tile: StaticBody3D = _tiles[coords]
+		var tile: BoardTile = _tiles[coords]
 		var matches := _color_index(coords) == target_color_id
-		tile.visible = matches
 		tile.collision_layer = 1 if matches else 0
+		tile.set_eliminated_visual(not matches)
 
 
-func _build_board() -> void:
+func _build_board(animate_entry: bool = false) -> void:
 	var board := Node3D.new()
 	board.name = "ColorTiles"
 	add_child(board)
@@ -132,15 +135,13 @@ func _build_board() -> void:
 			var coords := Vector2i(column, row)
 			var color_id := _color_index(coords)
 			var color := get_color(color_id)
-			var tile := StaticBody3D.new()
+			var tile := BoardTile.new()
 			tile.name = "Tile_%d_%d" % [column, row]
 			tile.position = Vector3((column - half_grid) * pitch, 0.0, (row - half_grid) * pitch)
 			tile.collision_layer = 1
 			tile.collision_mask = 0
 			tile.set_meta("tile_coordinates", coords)
 			tile.set_meta("color_name", get_color_name(color_id))
-			board.add_child(tile)
-			_tiles[coords] = tile
 
 			var collider := CollisionShape3D.new()
 			collider.name = "CollisionShape3D"
@@ -157,6 +158,12 @@ func _build_board() -> void:
 			_add_box(tile, Vector3(tile_size - TOP_INSET * 2.0, TOP_THICKNESS,
 				tile_size - TOP_INSET * 2.0),
 				Vector3(0.0, -TOP_THICKNESS * 0.5, 0.0), _material(color)).name = "Top"
+
+			board.add_child(tile)
+			_tiles[coords] = tile
+			if animate_entry:
+				var distance_from_center := absf(column - half_grid) + absf(row - half_grid)
+				tile.play_entry(minf(distance_from_center * 0.025, 0.10))
 
 
 func _build_sky() -> void:
