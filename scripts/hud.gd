@@ -111,8 +111,11 @@ func update_round(controller: Controller, target_color: Color, target_color_name
 			Result.Reason.AIRBORNE: "You weren't on the ground.",
 			Result.Reason.FELL: "You fell.",
 		}
-		_feedback.text = "Correct! Next level in %ds." % ceili(controller.seconds_remaining) if controller.result.passed \
-			else messages[controller.result.reason] + " R to retry."
+		if controller.result.passed:
+			_feedback.text = "Correct! Next level in %ds." % ceili(controller.seconds_remaining)
+		else:
+			var retry_hint := " Retrying..." if controller.auto_retry_pending else " R to retry."
+			_feedback.text = messages[controller.result.reason] + retry_hint
 
 
 func update_capture_hint(captured: bool) -> void:

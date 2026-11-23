@@ -6,6 +6,8 @@
 [ext_resource type="Script" uid="uid://oyiivos0kq36" path="res://scripts/hud.gd" id="4"]
 [ext_resource type="Script" uid="uid://ceejdxbx2mp5y" path="res://scripts/round_controller.gd" id="5"]
 
+[ext_resource type="PackedScene" path="res://scenes/round_reveal.tscn" id="6"]
+
 [node name="RecallOrFall" type="Node3D" unique_id=1590807115]
 script = ExtResource("3")
 
@@ -19,3 +21,5 @@ script = ExtResource("4")
 
 [node name="RoundController" type="Node" parent="." unique_id=952649792]
 script = ExtResource("5")
+
+[node name="RoundReveal" parent="." instance=ExtResource("6")]
