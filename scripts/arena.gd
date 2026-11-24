@@ -4,6 +4,11 @@ class_name SkyArena
 ## A small, solid practice board floating above the clouds.
 ## Tile tops are at local y = 0 so any player controller can use this scene.
 
+const BoardTile = preload("res://scripts/board_tile.gd")
+
+const CLOUD_PANORAMA := preload("res://shaders/cloud_panorama.gdshader")
+const CLOUDSCAPE := preload("res://assets/environment/cloudscape.jpg")
+
 const HIDDEN_COLOR := Color("828991")
 
 @export_range(1, 7, 1) var grid_size: int = 3
@@ -29,7 +34,6 @@ var _tile_color_ids := PackedInt32Array()
 func _ready() -> void:
 	_build_sky()
 	_build_board()
-	_build_clouds()
 
 
 func get_arena_width() -> float:
@@ -93,13 +97,14 @@ func apply_layout(board_size: int, color_ids: PackedInt32Array) -> bool:
 	for color_id in color_ids:
 		if color_id < 0 or color_id >= TILE_COLORS.size():
 			return false
+	var animate_entry := not _tile_color_ids.is_empty()
 	grid_size = board_size
 	_tile_color_ids = color_ids.duplicate()
 	var old_board := get_node("ColorTiles")
 	remove_child(old_board)
 	old_board.queue_free()
 	_tiles.clear()
-	_build_board()
+	_build_board(animate_entry)
 	return true
 
 
@@ -115,13 +120,13 @@ func set_colors_visible(show_colors: bool) -> void:
 
 func keep_matching_tiles(target_color_id: int) -> void:
 	for coords in _tiles:
-		var tile: StaticBody3D = _tiles[coords]
+		var tile: BoardTile = _tiles[coords]
 		var matches := _color_index(coords) == target_color_id
-		tile.visible = matches
 		tile.collision_layer = 1 if matches else 0
+		tile.set_eliminated_visual(not matches)
 
 
-func _build_board() -> void:
+func _build_board(animate_entry: bool = false) -> void:
 	var board := Node3D.new()
 	board.name = "ColorTiles"
 	add_child(board)
@@ -132,15 +137,13 @@ func _build_board() -> void:
 			var coords := Vector2i(column, row)
 			var color_id := _color_index(coords)
 			var color := get_color(color_id)
-			var tile := StaticBody3D.new()
+			var tile := BoardTile.new()
 			tile.name = "Tile_%d_%d" % [column, row]
 			tile.position = Vector3((column - half_grid) * pitch, 0.0, (row - half_grid) * pitch)
 			tile.collision_layer = 1
 			tile.collision_mask = 0
 			tile.set_meta("tile_coordinates", coords)
 			tile.set_meta("color_name", get_color_name(color_id))
-			board.add_child(tile)
-			_tiles[coords] = tile
 
 			var collider := CollisionShape3D.new()
 			collider.name = "CollisionShape3D"
@@ -158,15 +161,17 @@ func _build_board() -> void:
 				tile_size - TOP_INSET * 2.0),
 				Vector3(0.0, -TOP_THICKNESS * 0.5, 0.0), _material(color)).name = "Top"
 
+			board.add_child(tile)
+			_tiles[coords] = tile
+			if animate_entry:
+				var distance_from_center := absf(column - half_grid) + absf(row - half_grid)
+				tile.play_entry(minf(distance_from_center * 0.025, 0.10))
+
 
 func _build_sky() -> void:
-	var sky_material := ProceduralSkyMaterial.new()
-	sky_material.sky_top_color = Color("69b6e8")
-	sky_material.sky_horizon_color = Color("d4edf9")
-	sky_material.ground_horizon_color = Color("d4edf9")
-	sky_material.ground_bottom_color = Color("a1cfe5")
-	sky_material.sky_curve = 0.18
-	sky_material.sun_angle_max = 12.0
+	var sky_material := ShaderMaterial.new()
+	sky_material.shader = CLOUD_PANORAMA
+	sky_material.set_shader_parameter("sky_panorama", CLOUDSCAPE)
 	var sky := Sky.new()
 	sky.sky_material = sky_material
 	var environment := Environment.new()
@@ -189,43 +194,6 @@ func _build_sky() -> void:
 	sunlight.shadow_enabled = true
 	sunlight.directional_shadow_max_distance = 70.0
 	add_child(sunlight)
-
-
-func _build_clouds() -> void:
-	var clouds := Node3D.new()
-	clouds.name = "CloudsBelow"
-	add_child(clouds)
-	var cloud_material := _material(Color("f6fbff"))
-	cloud_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	var cloud_mesh := SphereMesh.new()
-	cloud_mesh.radius = 1.0
-	cloud_mesh.height = 2.0
-	cloud_mesh.radial_segments = 20
-	cloud_mesh.rings = 10
-	var cluster_positions: Array[Vector3] = [
-		Vector3(-21.0, -9.0, -19.0), Vector3(21.0, -7.0, -24.0),
-		Vector3(-22.0, -11.0, 15.0), Vector3(23.0, -13.0, 13.0),
-		Vector3(1.0, -15.0, -42.0), Vector3(-5.0, -17.0, 36.0),
-	]
-	var puff_offsets: Array[Vector3] = [
-		Vector3(-5.0, -0.35, 0.3), Vector3(-2.5, 0.05, -0.25),
-		Vector3(0.0, 0.2, 0.0), Vector3(3.0, -0.1, 0.3),
-		Vector3(5.5, -0.4, -0.1), Vector3(0.8, -0.25, 1.8),
-	]
-	for cluster_index in range(cluster_positions.size()):
-		var cluster := Node3D.new()
-		cluster.position = cluster_positions[cluster_index]
-		cluster.rotation.y = cluster_index * 0.7
-		clouds.add_child(cluster)
-		for puff_index in range(puff_offsets.size()):
-			var puff := MeshInstance3D.new()
-			puff.mesh = cloud_mesh
-			puff.material_override = cloud_material
-			puff.position = puff_offsets[puff_index]
-			var height: float = 1.0 + (puff_index % 3) * 0.3
-			puff.scale = Vector3(3.8, height, 2.7)
-			puff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			cluster.add_child(puff)
 
 
 func _material(color: Color) -> StandardMaterial3D:

@@ -1,4 +1,4 @@
-[gd_scene load_steps=17 format=3]
+[gd_scene load_steps=20 format=3]
 
 [ext_resource type="Script" path="res://scripts/player.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/camera_rig.gd" id="2"]
@@ -38,6 +38,13 @@ sync = true
 [sub_resource type="AnimationNodeBlend2" id="Sprint"]
 sync = true
 
+[sub_resource type="AnimationNodeAnimation" id="FallAnimation"]
+animation = &"fall_down"
+
+[sub_resource type="AnimationNodeTimeSeek" id="FallStart"]
+
+[sub_resource type="AnimationNodeBlend2" id="Fall"]
+
 [sub_resource type="AnimationNodeBlendTree" id="LocomotionTree"]
 nodes/Idle/node = SubResource("IdleAnimation")
 nodes/Idle/position = Vector2(0, 0)
@@ -59,13 +66,20 @@ nodes/SprintSpeed/node = SubResource("SprintSpeed")
 nodes/SprintSpeed/position = Vector2(220, 450)
 nodes/Sprint/node = SubResource("Sprint")
 nodes/Sprint/position = Vector2(880, 0)
-node_connections = [&"output", 0, &"Sprint", &"Sprint", 0, &"Locomotion", &"Sprint", 1, &"SprintSpeed", &"SprintSpeed", 0, &"NinjaSprint", &"Locomotion", 0, &"IdleWalk", &"Locomotion", 1, &"RunSpeed", &"IdleWalk", 0, &"Idle", &"IdleWalk", 1, &"WalkSpeed", &"WalkSpeed", 0, &"Walk", &"RunSpeed", 0, &"Run"]
+nodes/FallAnimation/node = SubResource("FallAnimation")
+nodes/FallAnimation/position = Vector2(880, 210)
+nodes/FallStart/node = SubResource("FallStart")
+nodes/FallStart/position = Vector2(1100, 210)
+nodes/Fall/node = SubResource("Fall")
+nodes/Fall/position = Vector2(1320, 0)
+node_connections = [&"output", 0, &"Fall", &"Fall", 0, &"Sprint", &"Fall", 1, &"FallStart", &"FallStart", 0, &"FallAnimation", &"Sprint", 0, &"Locomotion", &"Sprint", 1, &"SprintSpeed", &"SprintSpeed", 0, &"NinjaSprint", &"Locomotion", 0, &"IdleWalk", &"Locomotion", 1, &"RunSpeed", &"IdleWalk", 0, &"Idle", &"IdleWalk", 1, &"WalkSpeed", &"WalkSpeed", 0, &"Walk", &"RunSpeed", 0, &"Run"]
 
 [node name="Player" type="CharacterBody3D" groups=["player"]]
 position = Vector3(0, 0.12, 0)
 collision_layer = 2
 collision_mask = 1
 script = ExtResource("1")
+animation_smoothing = 11.0
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="."]
 position = Vector3(0, 0.825, 0)
@@ -84,6 +98,8 @@ active = false
 parameters/IdleWalk/blend_amount = 0.0
 parameters/Locomotion/blend_amount = 0.0
 parameters/Sprint/blend_amount = 0.0
+parameters/Fall/blend_amount = 0.0
+parameters/FallStart/seek_request = -1.0
 parameters/WalkSpeed/scale = 1.09
 parameters/RunSpeed/scale = 1.0
 parameters/SprintSpeed/scale = 1.12

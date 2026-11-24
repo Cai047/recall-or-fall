@@ -26,6 +26,7 @@ enum Phase { READY, MEMORIZE, HIDE, MOVE, CHECK, RESULT }
 
 signal state_changed
 signal round_finished(result: Result)
+signal restart_countdown_changed(seconds_left: float)
 
 @export_group("Round settings")
 @export var rounds_enabled: bool = true
@@ -34,6 +35,7 @@ signal round_finished(result: Result)
 @export var ready_seconds: float = 2.0
 @export var memorize_seconds: float = 6.0
 @export var move_seconds: float = 5.0
+@export_range(0.0, 3.0, 0.05) var fall_retry_seconds: float = 0.75
 
 var phase: Phase = Phase.READY
 var level: int = 1
@@ -49,6 +51,11 @@ var colors_visible: bool:
 	get:
 		return phase in [Phase.READY, Phase.MEMORIZE, Phase.RESULT]
 
+var auto_retry_pending: bool:
+	get:
+		return _fall_retry_remaining >= 0.0
+
+var _fall_retry_remaining: float = -1.0
 var _phase_just_changed: bool = false
 var _arena: SkyArena
 var _player: RecallPlayer
@@ -72,6 +79,7 @@ func initialize(arena: SkyArena, player: RecallPlayer, hud: CanvasLayer) -> void
 
 
 func start_round() -> void:
+	_fall_retry_remaining = -1.0
 	_change_phase(Phase.READY)
 
 
@@ -89,6 +97,12 @@ func restart_round() -> void:
 
 # Each phase declares movement first, sets up once, then counts down or wait.
 func _process(delta: float) -> void:
+	if auto_retry_pending:
+		_fall_retry_remaining = _tick_restart_countdown(_fall_retry_remaining, delta)
+		if _fall_retry_remaining <= 0.0:
+			restart_round()
+		return
+
 	var first_frame := _phase_just_changed
 	_phase_just_changed = false
 
@@ -180,7 +194,7 @@ func _process(delta: float) -> void:
 				_publish_state()
 				round_finished.emit(result)
 			elif result.passed:
-				seconds_remaining = maxf(0.0, seconds_remaining - delta)
+				seconds_remaining = _tick_restart_countdown(seconds_remaining, delta)
 				if seconds_remaining == 0.0:
 					restart_round()
 				else:
@@ -188,6 +202,13 @@ func _process(delta: float) -> void:
 			return
 
 	_publish_state()
+
+
+func _tick_restart_countdown(remaining: float, delta: float) -> float:
+	var seconds_left := maxf(remaining - delta, 0.0)
+	if remaining > 0.0:
+		restart_countdown_changed.emit(seconds_left)
+	return seconds_left
 
 
 func _generate_layout() -> void:
@@ -240,9 +261,12 @@ func _set_movement_allowed(allowed: bool) -> void:
 func _on_player_fell() -> void:
 	if phase == Phase.MOVE:
 		_finish_round(Result.Reason.FELL)
-	# Stop below the board so no inf fall
+	# Hold briefly below the board before retrying a failed attempt.
 	_player.velocity = Vector3.ZERO
 	_player.set_physics_process(false)
+	if result == null or not result.passed:
+		_fall_retry_remaining = fall_retry_seconds
+		_publish_state()
 
 
 func _on_capture_changed(captured: bool) -> void:

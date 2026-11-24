@@ -1,0 +1,44 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/success_feedback.gd" id="1"]
+
+[sub_resource type="StandardMaterial3D" id="OutlineMaterial"]
+resource_local_to_scene = true
+transparency = 1
+shading_mode = 0
+albedo_color = Color(0.045, 0.13, 0.16, 0)
+
+[sub_resource type="TorusMesh" id="OutlineMesh"]
+inner_radius = 0.80
+outer_radius = 1.04
+rings = 48
+ring_segments = 8
+
+[sub_resource type="StandardMaterial3D" id="HighlightMaterial"]
+resource_local_to_scene = true
+render_priority = 1
+transparency = 1
+shading_mode = 0
+albedo_color = Color(1, 0.98, 0.80, 0)
+
+[sub_resource type="TorusMesh" id="HighlightMesh"]
+inner_radius = 0.84
+outer_radius = 1.00
+rings = 48
+ring_segments = 8
+
+[node name="SuccessFeedback" type="Node3D"]
+visible = false
+script = ExtResource("1")
+
+[node name="Ring" type="MeshInstance3D" parent="."]
+scale = Vector3(1, 0.1, 1)
+cast_shadow = 0
+material_override = SubResource("OutlineMaterial")
+mesh = SubResource("OutlineMesh")
+
+[node name="Highlight" type="MeshInstance3D" parent="Ring"]
+position = Vector3(0, 0.14, 0)
+cast_shadow = 0
+material_override = SubResource("HighlightMaterial")
+mesh = SubResource("HighlightMesh")

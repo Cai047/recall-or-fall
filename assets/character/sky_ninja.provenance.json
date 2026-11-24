@@ -4,7 +4,7 @@
   "output": "res://assets/character/sky_ninja.glb",
   "source_sha256": "d8d06bbd041ab03247a71336892c486d80704469a0eae7313dbecad104cb65aa",
   "target_sha256": "595f54fa1eaa1444e5b58b3039c903055484646b280a4b1774630f4c7b31ee1d",
-  "output_sha256": "be624a5466425c6a90ab51a1242b3a1c633f20f342fe2693049e4b064f3bd29f",
+  "output_sha256": "09f1f7c259e02b42e2f9c85453ebcadaee80b3cac06811c52d546574d7e124a6",
   "target_original_bounds": [
     [
       -0.4266662170542238,
@@ -171,7 +171,7 @@
     "embedded images"
   ],
   "notes": [
-    "No source animations beyond idle/walk/run are copied.",
+    "The initial locomotion retarget copied only the tutorial idle, walk and run.",
     "Game movement speed is not modified.",
     "Visual validation in Godot is still required; floor contact and cloth weights may need adjustment.",
     "Added ninja_sprint-loop as a separate locally posed variation; original idle/walk/run clips preserved."
@@ -233,5 +233,16 @@
       0.2006,
       0.217
     ]
+  },
+  "fall_extension": {
+    "clip": "fall_down-loop",
+    "duration_seconds": 0.72,
+    "sample_count": 23,
+    "animated_joint_rotations": 20,
+    "source": "New AI-assisted joint keyframes authored for Recall or Fall on the existing Tripo rig.",
+    "motion": "Asymmetric arms reach for balance while the knees alternate. The hip position is fixed so Godot physics supplies the downward movement.",
+    "prior_glb_sha256": "be624a5466425c6a90ab51a1242b3a1c633f20f342fe2693049e4b064f3bd29f",
+    "output_sha256": "09f1f7c259e02b42e2f9c85453ebcadaee80b3cac06811c52d546574d7e124a6",
+    "preserved": "The rig, geometry, textures and four previous animation clips are unchanged."
   }
 }

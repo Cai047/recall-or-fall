@@ -1,0 +1,101 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/environment/namaqualand_boulder.glb" id="1_boulder"]
+[ext_resource type="PackedScene" path="res://scenes/great_torii.tscn" id="2_torii"]
+[ext_resource type="PackedScene" path="res://assets/environment/mossy_rocks.glb" id="3_moss"]
+
+[ext_resource type="PackedScene" path="res://assets/environment/bracken_ferns.glb" id="4_fern"]
+
+[node name="ArenaScenery" type="Node3D"]
+
+[node name="ToriiIsland" type="Node3D" parent="."]
+position = Vector3(10, 0, -33)
+
+[node name="Cliff" parent="ToriiIsland" instance=ExtResource("1_boulder")]
+position = Vector3(0, 1.08, 0)
+rotation = Vector3(3.07, 0.43, -0.04)
+scale = Vector3(5.5, 4, 4.4)
+
+[node name="WesternFace" parent="ToriiIsland" instance=ExtResource("1_boulder")]
+position = Vector3(-3.8, -1.56, -0.85)
+rotation = Vector3(2.62, -0.76, 0.34)
+scale = Vector3(2.4, 2.6, 2.2)
+
+[node name="EasternSpur" parent="ToriiIsland" instance=ExtResource("1_boulder")]
+position = Vector3(3.05, -2.3, -0.8)
+rotation = Vector3(2.85, 1.51, -0.35)
+scale = Vector3(2.1, 2.5, 2.25)
+
+[node name="MossyLedge" parent="ToriiIsland" instance=ExtResource("3_moss")]
+position = Vector3(-0.4, 0.79, -0.67)
+rotation = Vector3(0, -0.12, 0)
+scale = Vector3(1.16, 0.86, 0.97)
+
+[node name="GreatTorii" parent="ToriiIsland" instance=ExtResource("2_torii")]
+position = Vector3(0.50, 0.96, -0.12)
+rotation = Vector3(0, 0.13, 0)
+scale = Vector3(0.80, 0.80, 0.80)
+foundation_extensions = Dictionary[String, float]({
+"EastCamphorTrunk": 0.26,
+"EastRearSupport": 0.20,
+"WestCamphorTrunk": 0.48,
+"WestFrontSupport": 0.10,
+"WestRearSupport": 0.41
+})
+
+[node name="WestFerns" parent="ToriiIsland" instance=ExtResource("4_fern")]
+
+[node name="fern_02_b" parent="ToriiIsland/WestFerns" index="0"]
+position = Vector3(-2.05, 0.879, 2.15)
+rotation = Vector3(0, 0.62, 0)
+scale = Vector3(0.39, 0.39, 0.39)
+
+[node name="fern_02_c" parent="ToriiIsland/WestFerns" index="1"]
+position = Vector3(-1.55, 0.93, 2.58)
+rotation = Vector3(0, -1.05, 0)
+scale = Vector3(0.31, 0.31, 0.31)
+
+[node name="fern_02_a" parent="ToriiIsland/WestFerns" index="2"]
+position = Vector3(-2.3, 0.746, 1.87)
+rotation = Vector3(0, 1.32, 0)
+scale = Vector3(0.265, 0.265, 0.265)
+
+[node name="fern_02_d" parent="ToriiIsland/WestFerns" index="3"]
+position = Vector3(-2.19, 0.772, 2.64)
+rotation = Vector3(0, -0.48, 0)
+scale = Vector3(0.23, 0.23, 0.23)
+
+[node name="EastFerns" parent="ToriiIsland" instance=ExtResource("4_fern")]
+
+[node name="fern_02_b" parent="ToriiIsland/EastFerns" index="0"]
+position = Vector3(1.6, 0.971, 2.36)
+rotation = Vector3(0, -0.42, 0)
+scale = Vector3(0.4, 0.4, 0.4)
+
+[node name="fern_02_c" parent="ToriiIsland/EastFerns" index="1"]
+position = Vector3(2.75, 1.342, 1.08)
+rotation = Vector3(0, 2.15, 0)
+scale = Vector3(0.32, 0.32, 0.32)
+
+[node name="fern_02_a" parent="ToriiIsland/EastFerns" index="2"]
+position = Vector3(2.12, 0.989, 2.48)
+rotation = Vector3(0, -1.7, 0)
+scale = Vector3(0.26, 0.26, 0.26)
+
+[node name="fern_02_d" parent="ToriiIsland/EastFerns" index="3"]
+position = Vector3(1.72, 0.953, 1.94)
+rotation = Vector3(0, -0.1, 0)
+scale = Vector3(0.21, 0.21, 0.21)
+
+[node name="WestIslet" parent="." instance=ExtResource("1_boulder")]
+position = Vector3(-25, -4.1, -64)
+rotation = Vector3(2.86, 2.18, 0.22)
+scale = Vector3(3.1, 2.9, 3.8)
+
+[node name="EastIslet" parent="." instance=ExtResource("1_boulder")]
+position = Vector3(33, -4.6, -78)
+rotation = Vector3(2.51, -0.84, -0.36)
+scale = Vector3(2.5, 3.2, 2.25)
+
+[editable path="ToriiIsland/WestFerns"]
+[editable path="ToriiIsland/EastFerns"]
