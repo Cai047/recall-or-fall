@@ -75,3 +75,23 @@ for balance as the knees alternate, while Godot physics moves the character
 downward. The tutorial's supplied falling pose is retained in the unmodified
 tutorial model for reference. The existing locomotion and sprint credits still
 apply.
+
+## Floating arena scenery
+
+- [Namaqualand Boulder 04](https://polyhaven.com/a/namaqualand_boulder_04) and
+  [Rock Moss Set 01](https://polyhaven.com/a/rock_moss_set_01), Poly Haven,
+  CC0. The boulder's 1K textures were recompressed and its material was tinted
+  to suit the island. Both scans were packed as self-contained GLBs.
+- The Great Torii was built for the game using the
+  [official Miyajima photographs](https://miyajima.or.jp/english/spot/spot_ootorii.html)
+  and the [Prefectural University of Hiroshima diagram](https://www.pu-hiroshima.ac.jp/uploaded/attachment/20890.pdf)
+  as design references. The geometry is adapted to the floating island.
+- [Rough Wood](https://polyhaven.com/a/rough_wood), Poly Haven, CC0. The 1K
+  normal and roughness maps were recompressed for the Great Torii's painted
+  timber and roof.
+- [Photoreal Woodland Bracken Fern](https://scenecrate.com/free-3d-game-assets),
+  SceneCrate, CC0. The standard GLB was converted to Godot-compatible vertex
+  data and instanced around the Great Torii.
+- [Kloofendal 48d Partly Cloudy (Pure Sky)](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky),
+  Poly Haven, CC0. The photographed panorama was resized to 4096 × 2048 and
+  blended into haze beneath the arena.
