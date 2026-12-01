@@ -5,7 +5,6 @@
 [ext_resource type="Script" uid="uid://hsjo8tg06cl8" path="res://scripts/main.gd" id="3"]
 [ext_resource type="Script" uid="uid://oyiivos0kq36" path="res://scripts/hud.gd" id="4"]
 [ext_resource type="Script" uid="uid://ceejdxbx2mp5y" path="res://scripts/round_controller.gd" id="5"]
-
 [ext_resource type="PackedScene" path="res://scenes/round_reveal.tscn" id="6"]
 [ext_resource type="PackedScene" path="res://scenes/success_feedback.tscn" id="7"]
 [ext_resource type="PackedScene" path="res://scenes/sprint_unlock_notice.tscn" id="8"]
@@ -17,6 +16,11 @@ script = ExtResource("3")
 
 [node name="Player" parent="." unique_id=1310028833 instance=ExtResource("2")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.12, 0)
+sprint_speed = 6.8
+acceleration = 14.5
+braking = 18.0
+turn_smoothing = 11.0
+gravity = 24.0
 
 [node name="HUD" type="CanvasLayer" parent="." unique_id=1808227953]
 script = ExtResource("4")
@@ -24,8 +28,8 @@ script = ExtResource("4")
 [node name="RoundController" type="Node" parent="." unique_id=952649792]
 script = ExtResource("5")
 
-[node name="RoundReveal" parent="." instance=ExtResource("6")]
+[node name="RoundReveal" parent="." unique_id=862845057 instance=ExtResource("6")]
 
-[node name="SuccessFeedback" parent="." instance=ExtResource("7")]
+[node name="SuccessFeedback" parent="." unique_id=635676878 instance=ExtResource("7")]
 
-[node name="SprintUnlockNotice" parent="." instance=ExtResource("8")]
+[node name="SprintUnlockNotice" parent="." unique_id=1067426370 instance=ExtResource("8")]
