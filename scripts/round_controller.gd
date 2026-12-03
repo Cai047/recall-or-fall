@@ -140,7 +140,7 @@ func _process(delta: float) -> void:
 					return
 
 		Phase.MEMORIZE:
-			_set_movement_allowed(false)
+			_set_movement_allowed(true)
 			if first_frame:
 				# Keep board visible
 				seconds_remaining = memorize_seconds

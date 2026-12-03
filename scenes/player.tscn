@@ -1,33 +1,22 @@
-[gd_scene load_steps=20 format=3]
+[gd_scene format=3 uid="uid://bpno7kyqlmt5w"]
 
-[ext_resource type="Script" path="res://scripts/player.gd" id="1"]
-[ext_resource type="Script" path="res://scripts/camera_rig.gd" id="2"]
-[ext_resource type="PackedScene" path="res://assets/character/sky_ninja.glb" id="3"]
+[ext_resource type="Script" uid="uid://coktn4xhkdwx5" path="res://scripts/player.gd" id="1"]
+[ext_resource type="Script" uid="uid://cwcqdsttsawl" path="res://scripts/camera_rig.gd" id="2"]
+[ext_resource type="PackedScene" uid="uid://d3oa71h3ehjt8" path="res://assets/character/sky_ninja.glb" id="3"]
 
 [sub_resource type="CapsuleShape3D" id="Capsule"]
 radius = 0.3
 height = 1.65
 
-[sub_resource type="SphereShape3D" id="CameraShape"]
-radius = 0.18
+[sub_resource type="AnimationNodeBlend2" id="Fall"]
+
+[sub_resource type="AnimationNodeAnimation" id="FallAnimation"]
+animation = &"fall_down"
+
+[sub_resource type="AnimationNodeTimeSeek" id="FallStart"]
 
 [sub_resource type="AnimationNodeAnimation" id="IdleAnimation"]
 animation = &"idle"
-
-[sub_resource type="AnimationNodeAnimation" id="WalkAnimation"]
-animation = &"walk_forward"
-
-[sub_resource type="AnimationNodeTimeScale" id="WalkSpeed"]
-
-[sub_resource type="AnimationNodeAnimation" id="RunAnimation"]
-animation = &"run_forward"
-
-[sub_resource type="AnimationNodeTimeScale" id="RunSpeed"]
-
-[sub_resource type="AnimationNodeAnimation" id="SprintAnimation"]
-animation = &"ninja_sprint"
-
-[sub_resource type="AnimationNodeTimeScale" id="SprintSpeed"]
 
 [sub_resource type="AnimationNodeBlend2" id="IdleWalk"]
 sync = true
@@ -35,15 +24,23 @@ sync = true
 [sub_resource type="AnimationNodeBlend2" id="Locomotion"]
 sync = true
 
+[sub_resource type="AnimationNodeAnimation" id="SprintAnimation"]
+animation = &"ninja_sprint"
+
+[sub_resource type="AnimationNodeAnimation" id="RunAnimation"]
+animation = &"run_forward"
+
+[sub_resource type="AnimationNodeTimeScale" id="RunSpeed"]
+
 [sub_resource type="AnimationNodeBlend2" id="Sprint"]
 sync = true
 
-[sub_resource type="AnimationNodeAnimation" id="FallAnimation"]
-animation = &"fall_down"
+[sub_resource type="AnimationNodeTimeScale" id="SprintSpeed"]
 
-[sub_resource type="AnimationNodeTimeSeek" id="FallStart"]
+[sub_resource type="AnimationNodeAnimation" id="WalkAnimation"]
+animation = &"walk_forward"
 
-[sub_resource type="AnimationNodeBlend2" id="Fall"]
+[sub_resource type="AnimationNodeTimeScale" id="WalkSpeed"]
 
 [sub_resource type="AnimationNodeBlendTree" id="LocomotionTree"]
 nodes/Idle/node = SubResource("IdleAnimation")
@@ -72,53 +69,54 @@ nodes/FallStart/node = SubResource("FallStart")
 nodes/FallStart/position = Vector2(1100, 210)
 nodes/Fall/node = SubResource("Fall")
 nodes/Fall/position = Vector2(1320, 0)
-node_connections = [&"output", 0, &"Fall", &"Fall", 0, &"Sprint", &"Fall", 1, &"FallStart", &"FallStart", 0, &"FallAnimation", &"Sprint", 0, &"Locomotion", &"Sprint", 1, &"SprintSpeed", &"SprintSpeed", 0, &"NinjaSprint", &"Locomotion", 0, &"IdleWalk", &"Locomotion", 1, &"RunSpeed", &"IdleWalk", 0, &"Idle", &"IdleWalk", 1, &"WalkSpeed", &"WalkSpeed", 0, &"Walk", &"RunSpeed", 0, &"Run"]
+node_connections = [&"output", 0, &"Fall", &"WalkSpeed", 0, &"Walk", &"IdleWalk", 0, &"Idle", &"IdleWalk", 1, &"WalkSpeed", &"RunSpeed", 0, &"Run", &"Locomotion", 0, &"IdleWalk", &"Locomotion", 1, &"RunSpeed", &"SprintSpeed", 0, &"NinjaSprint", &"Sprint", 0, &"Locomotion", &"Sprint", 1, &"SprintSpeed", &"FallStart", 0, &"FallAnimation", &"Fall", 0, &"Sprint", &"Fall", 1, &"FallStart"]
 
-[node name="Player" type="CharacterBody3D" groups=["player"]]
-position = Vector3(0, 0.12, 0)
+[sub_resource type="SphereShape3D" id="CameraShape"]
+radius = 0.18
+
+[node name="Player" type="CharacterBody3D" unique_id=1707507005 groups=["player"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.12, 0)
 collision_layer = 2
-collision_mask = 1
 script = ExtResource("1")
 animation_smoothing = 11.0
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
-position = Vector3(0, 0.825, 0)
+[node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=1733595442]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.825, 0)
 shape = SubResource("Capsule")
 
-[node name="Visual" type="Node3D" parent="."]
-rotation = Vector3(0, 3.14159, 0)
+[node name="Visual" type="Node3D" parent="." unique_id=689431963]
+transform = Transform3D(-1, 0, 2.5351817e-06, 0, 1, 0, -2.5351817e-06, 0, -1, 0, 0, 0)
 
-[node name="Character" parent="Visual" instance=ExtResource("3")]
+[node name="Character" parent="Visual" unique_id=131589266 instance=ExtResource("3")]
 
-[node name="AnimationTree" type="AnimationTree" parent="."]
+[node name="AnimationTree" type="AnimationTree" parent="." unique_id=848544870]
+active = false
 root_node = NodePath("../Visual/Character")
 tree_root = SubResource("LocomotionTree")
 anim_player = NodePath("../Visual/Character/AnimationPlayer")
-active = false
-parameters/IdleWalk/blend_amount = 0.0
-parameters/Locomotion/blend_amount = 0.0
-parameters/Sprint/blend_amount = 0.0
-parameters/Fall/blend_amount = 0.0
-parameters/FallStart/seek_request = -1.0
 parameters/WalkSpeed/scale = 1.09
+parameters/IdleWalk/blend_amount = 0.0
 parameters/RunSpeed/scale = 1.0
+parameters/Locomotion/blend_amount = 0.0
 parameters/SprintSpeed/scale = 1.12
+parameters/Sprint/blend_amount = 0.0
+parameters/FallStart/seek_request = -1.0
+parameters/Fall/blend_amount = 0.0
 
-[node name="CameraRig" type="Node3D" parent="."]
-position = Vector3(0, 1.65, 0)
+[node name="CameraRig" type="Node3D" parent="." unique_id=1577930464]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.65, 0)
 script = ExtResource("2")
 
-[node name="Yaw" type="Node3D" parent="CameraRig"]
+[node name="Yaw" type="Node3D" parent="CameraRig" unique_id=1046324453]
 
-[node name="Pitch" type="SpringArm3D" parent="CameraRig/Yaw"]
+[node name="Pitch" type="SpringArm3D" parent="CameraRig/Yaw" unique_id=1426366615]
+shape = SubResource("CameraShape")
 spring_length = 2.8
 margin = 0.16
-collision_mask = 1
-shape = SubResource("CameraShape")
 
-[node name="Camera3D" type="Camera3D" parent="CameraRig/Yaw/Pitch"]
+[node name="Camera3D" type="Camera3D" parent="CameraRig/Yaw/Pitch" unique_id=220674975]
+h_offset = 0.22
 current = true
 fov = 55.0
-h_offset = 0.22
 near = 0.08
 far = 250.0
