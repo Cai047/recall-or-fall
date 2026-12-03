@@ -5,6 +5,7 @@ const Controller = preload("res://scripts/round_controller.gd")
 const RoundReveal = preload("res://scripts/round_reveal.gd")
 const SuccessFeedback = preload("res://scripts/success_feedback.gd")
 const SprintUnlockNotice = preload("res://scripts/sprint_unlock_notice.gd")
+const AudioSettings = preload("res://scripts/audio_settings.gd")
 
 const SPRINT_UNLOCK_BOARD_SIZE := 5
 
@@ -25,6 +26,11 @@ func _ready() -> void:
 	hud.update_capture_hint(player.mouse_captured)
 	hud.update_sprint_hint(player.sprint_unlocked)
 	round_controller.initialize(arena, player, hud)
+	$RoundAudio.bind(round_controller, player)
+	if round_controller.rounds_enabled:
+		var settings := AudioSettings.new()
+		hud.add_child(settings)
+		settings.bind($RoundAudio, player, round_controller)
 	_update_sprint_availability()
 	round_controller.restart_countdown_changed.connect(round_reveal.darken_before_restart)
 	player.respawned.connect(round_reveal.reveal_board)

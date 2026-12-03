@@ -18,6 +18,9 @@ func _run() -> void:
 		_finish()
 		return
 	var scene := packed.instantiate() as Node3D
+	# This fixture tests free movement and all nine practice colors. Timed
+	# rounds take control away during MEMORIZE and use only three colors.
+	scene.get_node("RoundController").rounds_enabled = false
 	root.add_child(scene)
 	current_scene = scene
 	await _frames(30)
