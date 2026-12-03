@@ -1,0 +1,168 @@
+[gd_scene load_steps=2 format=3]
+
+[sub_resource type="Theme" id="ThemeHUD"]
+default_font_size = 20
+Label/colors/font_color = Color(0.95, 0.97, 0.98, 1)
+Label/colors/font_shadow_color = Color(0.02, 0.04, 0.08, 0.9)
+Label/constants/shadow_offset_x = 0
+Label/constants/shadow_offset_y = 2
+Label/constants/shadow_outline_size = 3
+
+[node name="HUDView" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme = SubResource("ThemeHUD")
+
+[node name="Intro" type="Control" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Shade" type="ColorRect" parent="Intro"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.025, 0.055, 0.09, 0.94)
+
+[node name="Center" type="CenterContainer" parent="Intro"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 24.0
+offset_top = 24.0
+offset_right = -24.0
+offset_bottom = -24.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Content" type="VBoxContainer" parent="Intro/Center"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 12
+alignment = 1
+
+[node name="Eyebrow" type="Label" parent="Intro/Center/Content"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.83, 0.72, 0.52, 1)
+theme_override_font_sizes/font_size = 16
+text = "GET READY"
+horizontal_alignment = 1
+
+[node name="RoundTitle" type="Label" parent="Intro/Center/Content"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_font_sizes/font_size = 80
+text = "ROUND 01"
+horizontal_alignment = 1
+
+[node name="DividerSpace" type="Control" parent="Intro/Center/Content"]
+custom_minimum_size = Vector2(0, 20)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Divider" type="ColorRect" parent="Intro/Center/Content/DividerSpace"]
+layout_mode = 1
+anchor_left = 0.35
+anchor_top = 0.5
+anchor_right = 0.65
+anchor_bottom = 0.5
+offset_bottom = 1.0
+mouse_filter = 2
+color = Color(0.83, 0.72, 0.52, 0.65)
+
+[node name="Instruction" type="Label" parent="Intro/Center/Content"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.79, 0.85, 0.89, 1)
+theme_override_font_sizes/font_size = 20
+text = "Look closely. Remember the colors."
+horizontal_alignment = 1
+
+[node name="Countdown" type="Label" parent="Intro/Center/Content"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.59, 0.68, 0.75, 1)
+theme_override_font_sizes/font_size = 15
+text = "Memorize begins in 3"
+horizontal_alignment = 1
+
+[node name="SprintHint" type="Label" parent="Intro/Center/Content"]
+visible = false
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.83, 0.72, 0.52, 1)
+theme_override_font_sizes/font_size = 15
+text = "Hold Shift to sprint"
+horizontal_alignment = 1
+
+[node name="Status" type="VBoxContainer" parent="."]
+visible = false
+layout_mode = 1
+anchor_left = 0.1
+anchor_top = 0.12
+anchor_right = 0.9
+anchor_bottom = 0.12
+grow_horizontal = 2
+mouse_filter = 2
+theme_override_constants/separation = 8
+alignment = 1
+
+[node name="Phase" type="Label" parent="Status"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_font_sizes/font_size = 18
+text = "MEMORIZE THE BOARD"
+horizontal_alignment = 1
+
+[node name="Target" type="HBoxContainer" parent="Status"]
+visible = false
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 12
+alignment = 1
+
+[node name="Swatch" type="ColorRect" parent="Status/Target"]
+custom_minimum_size = Vector2(28, 28)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+color = Color(0.95, 0.04, 0.14, 1)
+
+[node name="Name" type="Label" parent="Status/Target"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_font_sizes/font_size = 34
+text = "RED"
+horizontal_alignment = 1
+
+[node name="Countdown" type="Label" parent="Status"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_font_sizes/font_size = 40
+text = "06"
+horizontal_alignment = 1
+
+[node name="Feedback" type="Label" parent="Status"]
+visible = false
+layout_mode = 2
+mouse_filter = 2
+theme_override_font_sizes/font_size = 28
+text = "CORRECT"
+horizontal_alignment = 1

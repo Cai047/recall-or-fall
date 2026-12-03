@@ -30,6 +30,7 @@ signal fell
 @export var run_animation_speed: float = 1.0
 @export var sprint_animation_speed: float = 1.12
 @export var gravity: float = 22.0
+@export var jump_speed: float = 7.0
 @export var respawn_height: float = -14.0
 @export var spawn_point: Vector3 = Vector3(0, 0.12, 0)
 @export var reset_managed_externally: bool = false
@@ -40,6 +41,7 @@ signal fell
 @onready var animation_tree: AnimationTree = $AnimationTree
 
 var controls_enabled: bool = true
+var ui_managed: bool = false
 var mouse_captured: bool = false
 var locomotion_blend: float = 0.0
 var run_blend: float = 0.0
@@ -48,6 +50,7 @@ var _has_ground_contact: bool = false
 var _falling: bool = false
 var _fall_blend: float = 0.0
 var _fall_reported: bool = false
+var _jump_requested: bool = false
 
 
 func _ready() -> void:
@@ -59,10 +62,17 @@ func _ready() -> void:
 	animation_tree.set("parameters/WalkSpeed/scale", walk_animation_speed)
 	animation_tree.set("parameters/RunSpeed/scale", run_animation_speed)
 	animation_tree.set("parameters/SprintSpeed/scale", sprint_animation_speed)
-	set_mouse_captured(true)
+	set_mouse_captured(not ui_managed)
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("jump") and not event.is_echo():
+		if controls_enabled and mouse_captured and is_physics_processing() and not get_tree().paused:
+			_jump_requested = is_on_floor()
+			get_viewport().set_input_as_handled()
+		return
+	if ui_managed:
+		return
 	if event.is_action_pressed("release_mouse"):
 		set_mouse_captured(false)
 		get_viewport().set_input_as_handled()
@@ -94,9 +104,10 @@ func _physics_process(delta: float) -> void:
 	velocity.x = move_toward(velocity.x, desired.x, rate * delta)
 	velocity.z = move_toward(velocity.z, desired.z, rate * delta)
 	if is_on_floor():
-		velocity.y = 0.0
+		velocity.y = jump_speed if _jump_requested and controls_enabled and mouse_captured else 0.0
 	else:
 		velocity.y -= gravity * delta
+	_jump_requested = false
 	move_and_slide()
 
 	var horizontal_speed := Vector2(velocity.x, velocity.z).length()
@@ -131,12 +142,15 @@ func _physics_process(delta: float) -> void:
 
 
 func set_mouse_captured(captured: bool) -> void:
+	if not captured:
+		_jump_requested = false
 	mouse_captured = captured
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if captured else Input.MOUSE_MODE_VISIBLE
 	mouse_capture_changed.emit(captured)
 
 
 func reset_to_spawn() -> void:
+	_jump_requested = false
 	_has_ground_contact = false
 	_falling = false
 	_fall_blend = 0.0

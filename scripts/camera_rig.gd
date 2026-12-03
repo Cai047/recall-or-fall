@@ -14,6 +14,7 @@ extends Node3D
 
 var _target_yaw: float
 var _target_pitch: float
+var look_enabled: bool = true
 
 
 func _ready() -> void:
@@ -25,7 +26,7 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventMouseMotion and get_parent().get("mouse_captured"):
+	if look_enabled and event is InputEventMouseMotion and get_parent().get("mouse_captured"):
 		_target_yaw = wrapf(_target_yaw - event.screen_relative.x * mouse_sensitivity, -PI, PI)
 		_target_pitch = clampf(_target_pitch - event.screen_relative.y * mouse_sensitivity, deg_to_rad(minimum_pitch), deg_to_rad(maximum_pitch))
 
