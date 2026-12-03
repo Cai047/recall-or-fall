@@ -4,6 +4,7 @@ class_name SkyArena
 ## A small, solid practice board floating above the clouds.
 ## Tile tops are at local y = 0 so any player controller can use this scene.
 
+const BoardMap = preload("res://scripts/board_map.gd")
 const BoardTile = preload("res://scripts/board_tile.gd")
 
 const CLOUD_PANORAMA := preload("res://shaders/cloud_panorama.gdshader")
@@ -28,10 +29,12 @@ const TILE_NAMES: Array[String] = [
 ]
 
 var _tiles: Dictionary = {}
-var _tile_color_ids := PackedInt32Array()
+var _map := BoardMap.new()
+var _has_round_layout := false
 
 
 func _ready() -> void:
+	_map.set_practice_layout(grid_size, TILE_COLORS.size())
 	_build_sky()
 	_build_board()
 
@@ -53,53 +56,41 @@ func get_color_name(color_id: int) -> String:
 
 
 func get_tile_at_position(world_position: Vector3) -> Vector2i:
-	var local_position: Vector3 = to_local(world_position)
-	var pitch: float = tile_size + tile_gap
-	var half_grid: float = (grid_size - 1) * 0.5
-	var column: int = roundi(local_position.x / pitch + half_grid)
-	var row: int = roundi(local_position.z / pitch + half_grid)
-	if column < 0 or column >= grid_size or row < 0 or row >= grid_size:
-		return Vector2i(-1, -1)
-	var center_x: float = (column - half_grid) * pitch
-	var center_z: float = (row - half_grid) * pitch
-	if absf(local_position.x - center_x) > tile_size * 0.5:
-		return Vector2i(-1, -1)
-	if absf(local_position.z - center_z) > tile_size * 0.5:
-		return Vector2i(-1, -1)
-	return Vector2i(column, row)
+	return _map.cell_at(to_local(world_position), tile_size, tile_gap)
+
+
+func get_active_color_ids() -> PackedInt32Array:
+	return _map.active_colors()
 
 
 func get_tile_color(tile_coords: Vector2i) -> Color:
 	if not _tiles.has(tile_coords):
 		return Color.TRANSPARENT
-	return get_color(_color_index(tile_coords))
+	return get_color(get_tile_color_id(tile_coords))
 
 
 func get_tile_color_name(tile_coords: Vector2i) -> String:
 	if not _tiles.has(tile_coords):
 		return ""
-	return get_color_name(_color_index(tile_coords))
+	return get_color_name(get_tile_color_id(tile_coords))
 
 
 func get_tile_body(tile_coords: Vector2i) -> StaticBody3D:
 	return _tiles.get(tile_coords) as StaticBody3D
 
 
-func _color_index(tile_coords: Vector2i) -> int:
-	if not _tile_color_ids.is_empty():
-		return _tile_color_ids[tile_coords.y * grid_size + tile_coords.x]
-	return (tile_coords.y * grid_size + tile_coords.x) % TILE_COLORS.size()
+## A hidden tile keeps its identity. Positions in a seam or outside the
+## board map to invalid coordinates and return -1 here.
+func get_tile_color_id(tile_coords: Vector2i) -> int:
+	return _map.color_at(tile_coords)
 
 
 func apply_layout(board_size: int, color_ids: PackedInt32Array) -> bool:
-	if board_size < 1 or color_ids.size() != board_size * board_size:
+	if not _map.replace(board_size, color_ids, TILE_COLORS.size()):
 		return false
-	for color_id in color_ids:
-		if color_id < 0 or color_id >= TILE_COLORS.size():
-			return false
-	var animate_entry := not _tile_color_ids.is_empty()
+	var animate_entry := _has_round_layout
+	_has_round_layout = true
 	grid_size = board_size
-	_tile_color_ids = color_ids.duplicate()
 	var old_board := get_node("ColorTiles")
 	remove_child(old_board)
 	old_board.queue_free()
@@ -121,7 +112,7 @@ func set_colors_visible(show_colors: bool) -> void:
 func keep_matching_tiles(target_color_id: int) -> void:
 	for coords in _tiles:
 		var tile: BoardTile = _tiles[coords]
-		var matches := _color_index(coords) == target_color_id
+		var matches := get_tile_color_id(coords) == target_color_id
 		tile.collision_layer = 1 if matches else 0
 		tile.set_eliminated_visual(not matches)
 
@@ -131,15 +122,14 @@ func _build_board(animate_entry: bool = false) -> void:
 	board.name = "ColorTiles"
 	add_child(board)
 	var half_grid: float = (grid_size - 1) * 0.5
-	var pitch: float = tile_size + tile_gap
 	for row in range(grid_size):
 		for column in range(grid_size):
 			var coords := Vector2i(column, row)
-			var color_id := _color_index(coords)
+			var color_id := get_tile_color_id(coords)
 			var color := get_color(color_id)
 			var tile := BoardTile.new()
 			tile.name = "Tile_%d_%d" % [column, row]
-			tile.position = Vector3((column - half_grid) * pitch, 0.0, (row - half_grid) * pitch)
+			tile.position = _map.local_center(coords, tile_size, tile_gap)
 			tile.collision_layer = 1
 			tile.collision_mask = 0
 			tile.set_meta("tile_coordinates", coords)

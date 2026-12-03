@@ -2,6 +2,9 @@ class_name RoundController
 extends Node
 # Levels using the arena, player, and HUD supplied by main.gd.
 
+const BoardGenerator = preload("res://scripts/board_generator.gd")
+const BoardReplay = preload("res://scripts/board_replay.gd")
+
 class Result:
 	extends RefCounted
 
@@ -30,7 +33,12 @@ signal restart_countdown_changed(seconds_left: float)
 
 @export_group("Round settings")
 @export var rounds_enabled: bool = true
-@export var grid_size: int = 3
+@export_range(3, 5) var grid_size: int = 3
+## Set a nonnegative seed to replay a board with the same size and palette.
+@export_range(-1, 4294967295, 1) var replay_layout_seed: int = -1
+var last_layout_seed: int
+var _layout_seeds := RandomNumberGenerator.new()
+var _initial_replay: BoardReplay
 @export var color_count: int = 3 # first n colors from existing colors in arena
 @export var ready_seconds: float = 2.0
 @export var memorize_seconds: float = 6.0
@@ -74,6 +82,7 @@ func initialize(arena: SkyArena, player: RecallPlayer, hud: CanvasLayer) -> void
 	_player.reset_requested.connect(restart_round)
 	_player.fell.connect(_on_player_fell)
 	_player.mouse_capture_changed.connect(_on_capture_changed)
+	_initial_replay = BoardReplay.from_arguments(OS.get_cmdline_user_args(), arena.get_color_ids().size())
 	_on_capture_changed(_player.mouse_captured)
 	start_round()
 
@@ -88,9 +97,9 @@ func restart_round() -> void:
 		level += 1
 		# 2/3 chance to increase grid size
 		# 1/3 chance to increase color count
-		if color_count >= 7 or randi_range(1, 3) < 3:
+		if grid_size < BoardGenerator.MAX_SIDE and (color_count >= 7 or randi_range(1, 3) < 3):
 			grid_size += 1
-		else:
+		elif color_count < 7:
 			color_count += 1
 	start_round()
 
@@ -156,11 +165,8 @@ func _process(delta: float) -> void:
 			_set_movement_allowed(true)
 			if first_frame:
 				# Choose equally among the distinct colors on this board.
-				var colors: Array[int] = []
-				for color_id in tile_color_ids:
-					if not colors.has(color_id):
-						colors.append(color_id)
-				target_color_id = colors.pick_random()
+				var colors := _arena.get_active_color_ids()
+				target_color_id = colors[randi_range(0, colors.size() - 1)]
 				seconds_remaining = move_seconds
 			else:
 				seconds_remaining = maxf(0.0, seconds_remaining - delta)
@@ -212,13 +218,19 @@ func _tick_restart_countdown(remaining: float, delta: float) -> float:
 
 
 func _generate_layout() -> void:
-	var colors := _arena.get_color_ids().slice(0, color_count)
-	var layout: Array[int] = []
-	# Repeat colors evenly, then randomize their positions.
-	for index in range(grid_size * grid_size):
-		layout.append(colors[index % colors.size()])
-	layout.shuffle()
-	tile_color_ids = PackedInt32Array(layout)
+	grid_size = clampi(grid_size, BoardGenerator.MIN_SIDE, BoardGenerator.MAX_SIDE)
+	color_count = clampi(color_count, 1, _arena.get_color_ids().size())
+	last_layout_seed = replay_layout_seed if replay_layout_seed >= 0 else _layout_seeds.randi()
+	if _initial_replay != null:
+		grid_size = _initial_replay.side
+		color_count = _initial_replay.color_count
+		last_layout_seed = _initial_replay.layout_seed
+		_initial_replay = null
+	tile_color_ids = BoardGenerator.generate(grid_size, _arena.get_color_ids(), color_count, last_layout_seed)
+
+
+func get_board_replay_code() -> String:
+	return BoardReplay.new(grid_size, color_count, last_layout_seed).code()
 
 
 # Run the new phase setup immediately
@@ -240,9 +252,7 @@ func _finish_round(reason: Result.Reason, tile: Vector2i = Vector2i(-1, -1)) -> 
 
 
 func color_id_at(tile: Vector2i) -> int:
-	if tile.x < 0 or tile.y < 0 or tile.x >= grid_size or tile.y >= grid_size:
-		return -1
-	return tile_color_ids[tile.y * grid_size + tile.x]
+	return _arena.get_tile_color_id(tile)
 
 
 func _publish_state() -> void:
