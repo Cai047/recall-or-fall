@@ -40,7 +40,7 @@ var last_layout_seed: int
 var _layout_seeds := RandomNumberGenerator.new()
 var _initial_replay: BoardReplay
 @export var color_count: int = 3 # first n colors from existing colors in arena
-@export var ready_seconds: float = 2.0
+@export var ready_seconds: float = 3.0
 @export var memorize_seconds: float = 6.0
 @export var move_seconds: float = 5.0
 @export_range(0.0, 3.0, 0.05) var fall_retry_seconds: float = 0.75
@@ -57,7 +57,7 @@ var tile_color_ids := PackedInt32Array() # get arena color IDS
 
 var colors_visible: bool:
 	get:
-		return phase in [Phase.READY, Phase.MEMORIZE, Phase.RESULT]
+		return phase in [Phase.MEMORIZE, Phase.RESULT]
 
 var auto_retry_pending: bool:
 	get:
@@ -117,7 +117,7 @@ func _process(delta: float) -> void:
 
 	match phase:
 		Phase.READY:
-			_set_movement_allowed(true)
+			_set_movement_allowed(false)
 			if first_frame:
 				# Generate new board and reset the player
 				target_color_id = -1
@@ -127,12 +127,12 @@ func _process(delta: float) -> void:
 				seconds_remaining = ready_seconds
 				_generate_layout()
 				_arena.apply_layout(grid_size, tile_color_ids)
-				_arena.set_colors_visible(true)
+				_arena.set_colors_visible(false)
 				var center := floori(grid_size * 0.5)
 				var spawn_tile := _arena.get_tile_body(Vector2i(center, center))
 				_player.spawn_point = spawn_tile.global_position + Vector3.UP * 0.12
 				_player.reset_to_spawn()
-				_player.set_physics_process(true)
+				_player.set_physics_process(false)
 			else:
 				seconds_remaining = maxf(0.0, seconds_remaining - delta)
 				if seconds_remaining == 0.0:
@@ -142,6 +142,7 @@ func _process(delta: float) -> void:
 		Phase.MEMORIZE:
 			_set_movement_allowed(true)
 			if first_frame:
+				_player.set_physics_process(true)
 				# Keep board visible
 				seconds_remaining = memorize_seconds
 				_arena.set_colors_visible(true)
@@ -199,6 +200,8 @@ func _process(delta: float) -> void:
 				_arena.keep_matching_tiles(target_color_id)
 				_publish_state()
 				round_finished.emit(result)
+				if not result.passed:
+					_fall_retry_remaining = 1.75
 			elif result.passed:
 				seconds_remaining = _tick_restart_countdown(seconds_remaining, delta)
 				if seconds_remaining == 0.0:
@@ -262,14 +265,15 @@ func _publish_state() -> void:
 
 func _set_movement_allowed(allowed: bool) -> void:
 	movement_allowed = allowed
+	_player.camera_rig.look_enabled = phase != Phase.READY
 	_player.controls_enabled = allowed and _player.mouse_captured
-	if not _player.controls_enabled:
+	if not _player.controls_enabled and (not _player.ui_managed or not allowed):
 		_player.velocity.x = 0.0
 		_player.velocity.z = 0.0
 
 
 func _on_player_fell() -> void:
-	if phase == Phase.MOVE:
+	if phase in [Phase.MEMORIZE, Phase.HIDE, Phase.MOVE]:
 		_finish_round(Result.Reason.FELL)
 	# Hold briefly below the board before retrying a failed attempt.
 	_player.velocity = Vector3.ZERO

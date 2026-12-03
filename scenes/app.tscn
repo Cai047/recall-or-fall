@@ -1,0 +1,180 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://scripts/app.gd" id="1"]
+
+[sub_resource type="StyleBoxFlat" id="Normal"]
+bg_color = Color(0.11, 0.17, 0.23, 0.95)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.27, 0.36, 0.43, 0.65)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_left = 8
+corner_radius_bottom_right = 8
+content_margin_left = 20.0
+content_margin_right = 20.0
+content_margin_top = 11.0
+content_margin_bottom = 11.0
+
+[sub_resource type="StyleBoxFlat" id="Hover"]
+bg_color = Color(0.19, 0.27, 0.33, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.89, 0.77, 0.52, 1)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_left = 8
+corner_radius_bottom_right = 8
+content_margin_left = 20.0
+content_margin_right = 20.0
+content_margin_top = 11.0
+content_margin_bottom = 11.0
+
+[sub_resource type="StyleBoxFlat" id="Focus"]
+bg_color = Color(0, 0, 0, 0)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.98, 0.86, 0.61, 1)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_left = 8
+corner_radius_bottom_right = 8
+
+[sub_resource type="StyleBoxFlat" id="Primary"]
+bg_color = Color(0.89, 0.77, 0.52, 1)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_left = 8
+corner_radius_bottom_right = 8
+content_margin_top = 13.0
+content_margin_bottom = 13.0
+
+[sub_resource type="StyleBoxEmpty" id="Empty"]
+
+[sub_resource type="Theme" id="MenuTheme"]
+default_font_size = 18
+Button/colors/font_color = Color(0.94, 0.95, 0.92, 1)
+Button/styles/normal = SubResource("Normal")
+Button/styles/hover = SubResource("Hover")
+Button/styles/pressed = SubResource("Hover")
+Button/styles/focus = SubResource("Focus")
+PrimaryButton/base_type = &"Button"
+PrimaryButton/colors/font_color = Color(0.06, 0.10, 0.15, 1)
+PrimaryButton/colors/font_focus_color = Color(0.06, 0.10, 0.15, 1)
+PrimaryButton/styles/normal = SubResource("Primary")
+Label/colors/font_color = Color(0.94, 0.95, 0.92, 1)
+OptionButton/styles/normal = SubResource("Normal")
+OptionButton/styles/hover = SubResource("Hover")
+OptionButton/styles/focus = SubResource("Focus")
+
+[node name="App" type="Node"]
+process_mode = 3
+script = ExtResource("1")
+
+[node name="Menu" type="CanvasLayer" parent="."]
+layer = 50
+
+[node name="Root" type="Control" parent="Menu"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme = SubResource("MenuTheme")
+
+[node name="Shade" type="ColorRect" parent="Menu/Root"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.025, 0.055, 0.09, 0.94)
+
+[node name="Margin" type="MarginContainer" parent="Menu/Root"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 32
+theme_override_constants/margin_top = 28
+theme_override_constants/margin_right = 32
+theme_override_constants/margin_bottom = 28
+
+[node name="Scroll" type="ScrollContainer" parent="Menu/Root/Margin"]
+layout_mode = 2
+horizontal_scroll_mode = 0
+follow_focus = true
+
+[node name="Center" type="CenterContainer" parent="Menu/Root/Margin/Scroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="Content" type="VBoxContainer" parent="Menu/Root/Margin/Scroll/Center"]
+custom_minimum_size = Vector2(510, 0)
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="Eyebrow" type="Label" parent="Menu/Root/Margin/Scroll/Center/Content"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.89, 0.77, 0.52, 1)
+theme_override_font_sizes/font_size = 13
+text = "A LITTLE MEMORY. A LONG WAY DOWN."
+horizontal_alignment = 1
+
+[node name="Title" type="Label" parent="Menu/Root/Margin/Scroll/Center/Content"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 54
+text = "RECALL OR FALL"
+horizontal_alignment = 1
+
+[node name="Subtitle" type="Label" parent="Menu/Root/Margin/Scroll/Center/Content"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.65, 0.73, 0.79, 1)
+text = "Remember the colors. Trust your next step."
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="Body" type="VBoxContainer" parent="Menu/Root/Margin/Scroll/Center/Content"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Message" type="Label" parent="Menu/Root/Margin/Scroll/Center/Content"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.73, 0.57, 1)
+theme_override_font_sizes/font_size = 15
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="DebugLayer" type="CanvasLayer" parent="."]
+layer = 60
+
+[node name="Debug" type="Label" parent="DebugLayer"]
+visible = false
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -520.0
+offset_top = -130.0
+offset_right = -24.0
+offset_bottom = -20.0
+grow_horizontal = 0
+grow_vertical = 0
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 14
+horizontal_alignment = 2

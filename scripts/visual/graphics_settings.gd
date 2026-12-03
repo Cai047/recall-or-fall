@@ -19,15 +19,8 @@ static func load_quality() -> int:
 	if config.load(SETTINGS_PATH) != OK:
 		return Quality.MEDIUM
 
-	return clampi(
-		int(config.get_value(
-			"graphics",
-			"quality",
-			Quality.MEDIUM
-		)),
-		Quality.LOW,
-		Quality.HIGH
-	)
+	var value: Variant = config.get_value("graphics", "quality", Quality.MEDIUM)
+	return clampi(value, Quality.LOW, Quality.HIGH) if value is int else Quality.MEDIUM
 
 
 static func save_quality(quality: int) -> Error:

@@ -79,8 +79,8 @@ func _run() -> void:
 	_check(animation_tree != null and animation_tree.active,
 		"The character's idle/walk/run/sprint animation blending is active.")
 	_check(is_equal_approx(float(player.get("run_speed")), 5.2)
-		and is_equal_approx(float(player.get("sprint_speed")), 6.0),
-		"Normal running remains 5.2 m/s and sprinting is a restrained 6.0 m/s.")
+		and is_equal_approx(float(player.get("sprint_speed")), 6.8),
+		"Normal running remains 5.2 m/s and sprinting uses the tuned 6.8 m/s.")
 	_check(_action_has_key("sprint", KEY_SHIFT), "Shift is mapped to the sprint action.")
 	_check(_action_has_key("move_forward", KEY_UP) and _action_has_key("move_backward", KEY_DOWN)
 		and _action_has_key("move_left", KEY_LEFT) and _action_has_key("move_right", KEY_RIGHT),
@@ -148,8 +148,8 @@ func _run() -> void:
 
 	# The 3x3 prototype keeps the animation but does not grant sprint yet.
 	_check(not bool(player.get("sprint_unlocked")), "Sprint starts locked on the 3x3 prototype.")
-	var controls_label := scene.get_node("HUD").get("_controls") as Label
-	_check(not controls_label.text.contains("Shift"), "The locked sprint is absent from the control guide.")
+	var controls_label := scene.get_node("HUD").get("_sprint_hint") as Label
+	_check(not controls_label.visible, "The locked sprint is absent from the round-intro hint.")
 	_place_player(first_tile.global_position + Vector3(0.0, 0.15, 0.0))
 	await _frames(24)
 	Input.action_press("move_right")
@@ -162,7 +162,7 @@ func _run() -> void:
 	Input.action_release("move_right")
 	Input.action_release("sprint")
 	player.set("sprint_unlocked", true)
-	_check(controls_label.text.contains("Shift"), "Unlocking sprint displays its control hint.")
+	_check(controls_label.visible and controls_label.text.contains("Shift"), "Unlocking sprint prepares its round-intro control hint.")
 
 	# Enter the ninja pose from the unchanged normal run. Keep each movement
 	# segment short, then relocate onto the first tile before the next transition.
@@ -177,9 +177,9 @@ func _run() -> void:
 		"Holding Shift while moving blends gradually into the ninja sprint pose.")
 	await _frames(21)
 	var sprinting_speed := Vector2(player.velocity.x, player.velocity.z).length()
-	_check(sprinting_speed > 5.9 and sprinting_speed <= 6.01
+	_check(sprinting_speed > 6.7 and sprinting_speed <= 6.81
 		and float(player.get("sprint_blend")) > 0.95,
-		"Shift plus movement reaches the 6.0 m/s cap and the full ninja sprint pose.")
+		"Shift plus movement reaches the 6.8 m/s cap and the full ninja sprint pose.")
 	_check(absf(float(animation_tree.get("parameters/Sprint/blend_amount"))
 		- float(player.get("sprint_blend"))) < 0.001,
 		"The sprint blend drives the AnimationTree's Sprint blend node.")

@@ -15,12 +15,14 @@ var _arena: SkyArena
 var _round: RoundController
 var _quality: int
 var _status: Label
+var ui_managed: bool = false
 
 
 func _ready() -> void:
 	layer = 5
 
-	_create_status_label()
+	if not ui_managed:
+		_create_status_label()
 	_connect_game.call_deferred()
 
 
@@ -37,9 +39,9 @@ func _connect_game() -> void:
 		push_warning("VisualManager: Arena not found.")
 		return
 
-	_quality = Graphics.load_quality()
-
-	Graphics.apply(_arena, _quality)
+	if not ui_managed:
+		_quality = Graphics.load_quality()
+		Graphics.apply(_arena, _quality)
 
 	if _round != null:
 		_round.state_changed.connect(_update_round_visuals)
@@ -92,6 +94,8 @@ func _create_status_label() -> void:
 
 
 func _refresh_status() -> void:
+	if not is_instance_valid(_status):
+		return
 	_status.text = (
 		"F2: Graphics - "
 		+ Graphics.get_quality_name(_quality)
@@ -102,6 +106,8 @@ func _refresh_status() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if ui_managed:
+		return
 	if not is_instance_valid(_arena):
 		return
 
