@@ -5,6 +5,9 @@ extends Node
 const BoardGenerator = preload("res://scripts/board_generator.gd")
 const BoardReplay = preload("res://scripts/board_replay.gd")
 const ROUNDS_PER_LEVEL := 3
+const TIME_REDUCTION_PER_LEVEL := 0.5
+const MIN_MEMORIZE_SECONDS := 3.0
+const MIN_MOVE_SECONDS := 4.0
 
 class Result:
 	extends RefCounted
@@ -82,6 +85,7 @@ func initialize(arena: SkyArena, player: RecallPlayer, hud: CanvasLayer) -> void
 		return
 	_player.reset_managed_externally = true
 	_player.reset_requested.connect(restart_round)
+	_player.next_round_requested.connect(next_round)
 	_player.fell.connect(_on_player_fell)
 	_player.mouse_capture_changed.connect(_on_capture_changed)
 	_initial_replay = BoardReplay.from_arguments(OS.get_cmdline_user_args(), arena.get_color_ids().size())
@@ -94,16 +98,32 @@ func start_round() -> void:
 	_change_phase(Phase.READY)
 
 
+func next_round() -> void:
+	if not rounds_enabled:
+		return
+	_advance_round()
+	start_round()
+
+
 func restart_round() -> void:
 	if result != null and result.passed:
-		if round_in_level < ROUNDS_PER_LEVEL:
-			round_in_level += 1
-		else:
-			level += 1
-			round_in_level = 1
-			grid_size = mini(level + 2, BoardGenerator.MAX_SIDE)
-			color_count = clampi(level + 1, 3, 7)
+		_advance_round()
 	start_round()
+
+
+func _advance_round() -> void:
+	if round_in_level < ROUNDS_PER_LEVEL:
+		round_in_level += 1
+		return
+
+	level += 1
+	round_in_level = 1
+	grid_size = mini(level + 2, BoardGenerator.MAX_SIDE)
+	color_count = clampi(level + 1, 3, 7)
+	if level % 3 == 0:
+		memorize_seconds = move_toward(memorize_seconds, minf(memorize_seconds, MIN_MEMORIZE_SECONDS), TIME_REDUCTION_PER_LEVEL)
+	if level % 2 == 0:
+		move_seconds = move_toward(move_seconds, minf(move_seconds, MIN_MOVE_SECONDS), TIME_REDUCTION_PER_LEVEL)
 
 
 # Each phase declares movement first, sets up once, then counts down or wait.
