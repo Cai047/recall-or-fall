@@ -4,6 +4,7 @@ extends Node
 
 const BoardGenerator = preload("res://scripts/board_generator.gd")
 const BoardReplay = preload("res://scripts/board_replay.gd")
+const ROUNDS_PER_LEVEL := 3
 
 class Result:
 	extends RefCounted
@@ -47,6 +48,7 @@ var _initial_replay: BoardReplay
 
 var phase: Phase = Phase.READY
 var level: int = 1
+var round_in_level: int = 1
 var seconds_remaining: float = 0.0
 var target_color_id: int = -1
 var memorize_elapsed: float = 0.0
@@ -94,13 +96,13 @@ func start_round() -> void:
 
 func restart_round() -> void:
 	if result != null and result.passed:
-		level += 1
-		# 2/3 chance to increase grid size
-		# 1/3 chance to increase color count
-		if grid_size < BoardGenerator.MAX_SIDE and (color_count >= 7 or randi_range(1, 3) < 3):
-			grid_size += 1
-		elif color_count < 7:
-			color_count += 1
+		if round_in_level < ROUNDS_PER_LEVEL:
+			round_in_level += 1
+		else:
+			level += 1
+			round_in_level = 1
+			grid_size = mini(level + 2, BoardGenerator.MAX_SIDE)
+			color_count = clampi(level + 1, 3, 7)
 	start_round()
 
 
