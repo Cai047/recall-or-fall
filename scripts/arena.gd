@@ -28,6 +28,14 @@ const TILE_NAMES: Array[String] = [
 	"Red", "Green", "Blue", "Cyan", "Pink", "Yellow", "Orange", "Slate", "White",
 ]
 
+# The warm palette uses the same four logical IDs as the regular board. Only their
+# appearance and the names shown by the HUD change.
+const WARM_COLORS: Array[Color] = [
+	Color("a13e34"), Color("dc4a32"), Color("c77b37"), Color("ec907b"),
+]
+const WARM_NAMES: Array[String] = ["Brick", "Vermilion", "Copper", "Coral"]
+var warm_palette := false
+
 var _tiles: Dictionary = {}
 var _map := BoardMap.new()
 var _has_round_layout := false
@@ -48,10 +56,14 @@ func get_color_ids() -> PackedInt32Array:
 
 
 func get_color(color_id: int) -> Color:
+	if warm_palette and color_id >= 0 and color_id < WARM_COLORS.size():
+		return WARM_COLORS[color_id]
 	return TILE_COLORS[color_id] if color_id >= 0 and color_id < TILE_COLORS.size() else Color.TRANSPARENT
 
 
 func get_color_name(color_id: int) -> String:
+	if warm_palette and color_id >= 0 and color_id < WARM_NAMES.size():
+		return WARM_NAMES[color_id]
 	return TILE_NAMES[color_id] if color_id >= 0 and color_id < TILE_NAMES.size() else ""
 
 
