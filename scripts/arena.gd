@@ -28,6 +28,14 @@ const TILE_NAMES: Array[String] = [
 	"Red", "Green", "Blue", "Cyan", "Pink", "Yellow", "Orange", "Slate", "White",
 ]
 
+# The warm palette uses the same four logical IDs as the regular board. Only their
+# appearance and the names shown by the HUD change.
+const WARM_COLORS: Array[Color] = [
+	Color("a13e34"), Color("dc4a32"), Color("c77b37"), Color("ec907b"),
+]
+const WARM_NAMES: Array[String] = ["Brick", "Vermilion", "Copper", "Coral"]
+var warm_palette := false
+
 var _tiles: Dictionary = {}
 var _map := BoardMap.new()
 var _has_round_layout := false
@@ -48,15 +56,24 @@ func get_color_ids() -> PackedInt32Array:
 
 
 func get_color(color_id: int) -> Color:
+	if warm_palette and color_id >= 0 and color_id < WARM_COLORS.size():
+		return WARM_COLORS[color_id]
 	return TILE_COLORS[color_id] if color_id >= 0 and color_id < TILE_COLORS.size() else Color.TRANSPARENT
 
 
 func get_color_name(color_id: int) -> String:
+	if warm_palette and color_id >= 0 and color_id < WARM_NAMES.size():
+		return WARM_NAMES[color_id]
 	return TILE_NAMES[color_id] if color_id >= 0 and color_id < TILE_NAMES.size() else ""
 
 
 func get_tile_at_position(world_position: Vector3) -> Vector2i:
 	return _map.cell_at(to_local(world_position), tile_size, tile_gap)
+
+
+# A character's feet can span the narrow seam between two tiles during READY.
+func get_nearest_tile(world_position: Vector3) -> Vector2i:
+	return _map.nearest_cell(to_local(world_position), tile_size, tile_gap)
 
 
 func get_active_color_ids() -> PackedInt32Array:
@@ -109,12 +126,16 @@ func set_colors_visible(show_colors: bool) -> void:
 		(top.material_override as StandardMaterial3D).albedo_color = color
 
 
-func keep_matching_tiles(target_color_id: int) -> void:
+func keep_matching_tiles(target_color_id: int, falling_player: PhysicsBody3D = null) -> void:
 	for coords in _tiles:
 		var tile: BoardTile = _tiles[coords]
 		var matches := get_tile_color_id(coords) == target_color_id
 		tile.collision_layer = 1 if matches else 0
 		tile.set_eliminated_visual(not matches)
+		if matches and falling_player != null:
+			# The player's feet can be on a wrong tile while the capsule
+			# overlaps a safe neighbor. Only this board is ignored for the fall.
+			falling_player.add_collision_exception_with(tile)
 
 
 func _build_board(animate_entry: bool = false) -> void:

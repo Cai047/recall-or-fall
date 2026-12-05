@@ -48,4 +48,4 @@ func _show_success_feedback(result: Controller.Result) -> void:
 
 
 func _update_sprint_availability() -> void:
-	player.sprint_unlocked = arena.grid_size >= Controller.SPRINT_UNLOCK_BOARD_SIZE
+	player.sprint_unlocked = round_controller.rounds_enabled and round_controller.level >= Controller.SPRINT_UNLOCK_LEVEL
