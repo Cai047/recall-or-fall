@@ -6,26 +6,30 @@ extends RefCounted
 const BoardGenerator = preload("res://scripts/board_generator.gd")
 const ARG_PREFIX := "--board="
 const VERSION := "v1"
+const SPRINT_VERSION := "sprint"
 const MAX_SEED := 0xffffffff
 
 var side: int
 var color_count: int
 var layout_seed: int
+var sprint_tutorial: bool
 
 
-func _init(board_side: int, active_colors: int, seed_value: int) -> void:
+func _init(board_side: int, active_colors: int, seed_value: int, is_sprint_tutorial: bool = false) -> void:
 	side = board_side
 	color_count = active_colors
 	layout_seed = seed_value
+	sprint_tutorial = is_sprint_tutorial
 
 
 func code() -> String:
-	return "%s-%d-%d-%d" % [VERSION, side, color_count, layout_seed]
+	var version := SPRINT_VERSION if sprint_tutorial else VERSION
+	return "%s-%d-%d-%d" % [version, side, color_count, layout_seed]
 
 
 static func parse(value: String, palette_size: int) -> RefCounted:
 	var parts := value.strip_edges().split("-", true)
-	if parts.size() != 4 or parts[0] != VERSION:
+	if parts.size() != 4 or parts[0] not in [VERSION, SPRINT_VERSION]:
 		return null
 	var values := PackedInt64Array()
 	for part in parts.slice(1):
@@ -43,7 +47,10 @@ static func parse(value: String, palette_size: int) -> RefCounted:
 		return null
 	if values[2] > MAX_SEED:
 		return null
-	return new(values[0], values[1], values[2])
+	var tutorial := parts[0] == SPRINT_VERSION
+	if tutorial and (values[0] != BoardGenerator.MAX_SIDE or values[1] < 3):
+		return null
+	return new(values[0], values[1], values[2], tutorial)
 
 
 static func from_arguments(arguments: PackedStringArray, palette_size: int) -> RefCounted:
@@ -51,6 +58,6 @@ static func from_arguments(arguments: PackedStringArray, palette_size: int) -> R
 		if argument.begins_with(ARG_PREFIX):
 			var replay := parse(argument.trim_prefix(ARG_PREFIX), palette_size)
 			if replay == null:
-				push_warning("Invalid board replay. Expected --board=v1-SIDE-COLORS-SEED.")
+				push_warning("Invalid board replay. Expected --board=v1-SIDE-COLORS-SEED or sprint-SIDE-COLORS-SEED.")
 			return replay
 	return null

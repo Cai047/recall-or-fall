@@ -7,8 +7,6 @@ const SuccessFeedback = preload("res://scripts/success_feedback.gd")
 const SprintUnlockNotice = preload("res://scripts/sprint_unlock_notice.gd")
 const AudioSettings = preload("res://scripts/audio_settings.gd")
 
-const SPRINT_UNLOCK_BOARD_SIZE := 5
-
 @onready var arena: SkyArena = $Arena
 @onready var player: RecallPlayer = $Player
 @onready var hud: CanvasLayer = $HUD
@@ -50,4 +48,4 @@ func _show_success_feedback(result: Controller.Result) -> void:
 
 
 func _update_sprint_availability() -> void:
-	player.sprint_unlocked = arena.grid_size >= SPRINT_UNLOCK_BOARD_SIZE
+	player.sprint_unlocked = arena.grid_size >= Controller.SPRINT_UNLOCK_BOARD_SIZE

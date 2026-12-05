@@ -8,6 +8,7 @@ const ROUNDS_PER_LEVEL := 3
 const TIME_REDUCTION_PER_LEVEL := 0.5
 const MIN_MEMORIZE_SECONDS := 3.0
 const MIN_MOVE_SECONDS := 4.0
+const SPRINT_UNLOCK_BOARD_SIZE := BoardGenerator.MAX_SIDE
 
 class Result:
 	extends RefCounted
@@ -62,6 +63,8 @@ var tile_color_ids := PackedInt32Array() # get arena color IDS
 
 var colors_visible: bool:
 	get:
+		if _sprint_tutorial:
+			return true
 		return phase in [Phase.READY, Phase.MEMORIZE, Phase.RESULT]
 
 var auto_retry_pending: bool:
@@ -70,6 +73,9 @@ var auto_retry_pending: bool:
 
 var _fall_retry_remaining: float = -1.0
 var _phase_just_changed: bool = false
+var _sprint_tutorial := false
+var _sprint_tutorial_finished := false
+var _move_duration := 0.0
 var _arena: SkyArena
 var _player: RecallPlayer
 var _hud: CanvasLayer
@@ -112,6 +118,8 @@ func restart_round() -> void:
 
 
 func _advance_round() -> void:
+	if _sprint_tutorial:
+		_sprint_tutorial_finished = true
 	if round_in_level < ROUNDS_PER_LEVEL:
 		round_in_level += 1
 		return
@@ -139,7 +147,6 @@ func _process(delta: float) -> void:
 
 	match phase:
 		Phase.READY:
-			_set_movement_allowed(true)
 			if first_frame:
 				# Generate new board and reset the player
 				target_color_id = -1
@@ -148,17 +155,19 @@ func _process(delta: float) -> void:
 				move_elapsed = 0.0
 				seconds_remaining = ready_seconds
 				_generate_layout()
+				_set_movement_allowed(not _sprint_tutorial)
 				_arena.apply_layout(grid_size, tile_color_ids)
 				_arena.set_colors_visible(true)
 				var center := floori(grid_size * 0.5)
-				var spawn_tile := _arena.get_tile_body(Vector2i(center, center))
+				var spawn_row := grid_size - 1 if _sprint_tutorial else center
+				var spawn_tile := _arena.get_tile_body(Vector2i(center, spawn_row))
 				_player.spawn_point = spawn_tile.global_position + Vector3.UP * 0.12
 				_player.reset_to_spawn()
 				_player.set_physics_process(true)
 			else:
 				seconds_remaining = maxf(0.0, seconds_remaining - delta)
 				if seconds_remaining == 0.0:
-					_change_phase(Phase.MEMORIZE)
+					_change_phase(Phase.MOVE if _sprint_tutorial else Phase.MEMORIZE)
 					return
 
 		Phase.MEMORIZE:
@@ -186,13 +195,21 @@ func _process(delta: float) -> void:
 		Phase.MOVE:
 			_set_movement_allowed(true)
 			if first_frame:
-				# Choose equally among the distinct colors on this board.
-				var colors := _arena.get_active_color_ids()
-				target_color_id = colors[randi_range(0, colors.size() - 1)]
-				seconds_remaining = move_seconds
+				if _sprint_tutorial:
+					target_color_id = tile_color_ids[0]
+					_move_duration = _sprint_tutorial_time()
+				else:
+					var colors := _arena.get_active_color_ids()
+					target_color_id = colors[randi_range(0, colors.size() - 1)]
+					_move_duration = move_seconds
+				seconds_remaining = _move_duration
 			else:
+				if _sprint_tutorial and move_elapsed == 0.0:
+					var horizontal_velocity := Vector2(_player.velocity.x, _player.velocity.z)
+					if horizontal_velocity.is_zero_approx():
+						return
 				seconds_remaining = maxf(0.0, seconds_remaining - delta)
-				move_elapsed = move_seconds - seconds_remaining
+				move_elapsed = _move_duration - seconds_remaining
 				if seconds_remaining == 0.0:
 					_change_phase(Phase.CHECK)
 					return
@@ -248,11 +265,27 @@ func _generate_layout() -> void:
 		color_count = _initial_replay.color_count
 		last_layout_seed = _initial_replay.layout_seed
 		_initial_replay = null
-	tile_color_ids = BoardGenerator.generate(grid_size, _arena.get_color_ids(), color_count, last_layout_seed)
+	_sprint_tutorial = grid_size >= SPRINT_UNLOCK_BOARD_SIZE and not _sprint_tutorial_finished
+	var colors := _arena.get_color_ids()
+	if _sprint_tutorial:
+		color_count = maxi(color_count, 3)
+		tile_color_ids = BoardGenerator.generate(grid_size, colors, color_count - 1, last_layout_seed)
+		for column in grid_size:
+			tile_color_ids[column] = colors[color_count - 1]
+	else:
+		tile_color_ids = BoardGenerator.generate(grid_size, colors, color_count, last_layout_seed)
 
 
 func get_board_replay_code() -> String:
-	return BoardReplay.new(grid_size, color_count, last_layout_seed).code()
+	return BoardReplay.new(grid_size, color_count, last_layout_seed, _sprint_tutorial).code()
+
+
+func _sprint_tutorial_time() -> float:
+	# Measure from the starting tile's center to the far row's near edge.
+	var distance := (grid_size - 1) * (_arena.tile_size + _arena.tile_gap) - _arena.tile_size * 0.5
+	var run_time := distance / _player.run_speed + _player.run_speed / (2.0 * _player.acceleration)
+	var sprint_time := distance / _player.sprint_speed + _player.sprint_speed / (2.0 * _player.acceleration)
+	return lerpf(sprint_time, run_time, 0.65)
 
 
 # Run the new phase setup immediately
