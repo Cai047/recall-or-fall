@@ -14,10 +14,14 @@ func replace(board_side: int, ids: PackedInt32Array, palette_size: int) -> bool:
 		return false
 	var present := PackedInt32Array()
 	for color_id in ids:
+		if color_id == -1:
+			continue
 		if color_id < 0 or color_id >= palette_size:
 			return false
 		if not present.has(color_id):
 			present.append(color_id)
+	if present.is_empty():
+		return false
 	# Install only after checking the entire input. Callers may reuse their
 	# input buffer immediately without changing an installed board.
 	side = board_side
@@ -64,8 +68,8 @@ func nearest_cell(local_point: Vector3, tile_width: float, gap: float) -> Vector
 
 func cell_at(local_point: Vector3, tile_width: float, gap: float) -> Vector2i:
 	var coords := nearest_cell(local_point, tile_width, gap)
-	if coords == INVALID_CELL:
-		return coords
+	if coords == INVALID_CELL or color_at(coords) == -1:
+		return INVALID_CELL
 	var offset := local_point - local_center(coords, tile_width, gap)
 	if absf(offset.x) > tile_width * 0.5 or absf(offset.z) > tile_width * 0.5:
 		return INVALID_CELL

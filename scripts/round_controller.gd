@@ -12,6 +12,7 @@ const WAIT_LEVEL := 5
 const WARM_LEVEL := 6
 const SEQUENCE_LEVEL := 7
 const LAST_LEVEL := SEQUENCE_LEVEL
+const RING_LEVEL := BoardReplay.RING_LEVEL
 const ENDLESS_HINT_EXTRA_SECONDS := 2.0
 const WAIT_SECONDS := 3.0
 const POINTS_PER_ROUND := [30, 30, 40]
@@ -98,6 +99,7 @@ var _initial_replay: BoardReplay
 var _endless_sequence_length := 0
 var _fall_retry_remaining := -1.0
 var _skip_sprint_tutorial := false
+var _ring_only := false
 var _routes_by_start := {}
 var _arena: SkyArena
 var _player: RecallPlayer
@@ -130,6 +132,9 @@ func initialize(arena: SkyArena, player: RecallPlayer, hud: CanvasLayer) -> void
 
 func _configure_level() -> void:
 	grid_size = 3 if mode_level == 1 else 4
+	_ring_only = level == RING_LEVEL
+	if _ring_only:
+		grid_size = BoardGenerator.MAX_SIDE
 	color_count = 3 if mode_level <= 2 else 4
 	match mode_level:
 		1:
@@ -263,7 +268,7 @@ func _change_phase(next_phase: Phase) -> void:
 			var center := floori(grid_size * 0.5)
 			_arena.apply_layout(grid_size, tile_color_ids)
 			_arena.set_colors_visible(sprint_tutorial)
-			var spawn_row := grid_size - 1 if sprint_tutorial else center
+			var spawn_row := grid_size - 1 if sprint_tutorial or _ring_only else center
 			var spawn_tile := _arena.get_tile_body(Vector2i(center, spawn_row))
 			_player.spawn_point = spawn_tile.global_position + Vector3.UP * 0.12
 			_player.reset_to_spawn()
@@ -351,6 +356,7 @@ func _generate_layout() -> void:
 		grid_size = _initial_replay.side
 		color_count = _initial_replay.color_count
 		last_layout_seed = _initial_replay.layout_seed
+		_ring_only = _initial_replay.ring_only
 		# Keep ordinary replays of level 3 round 1 on their recorded board.
 		_skip_sprint_tutorial = sprint_tutorial and not _initial_replay.sprint_tutorial
 		sprint_tutorial = _initial_replay.sprint_tutorial
@@ -363,11 +369,11 @@ func _generate_layout() -> void:
 		for column in grid_size:
 			tile_color_ids[column] = palette[color_count - 1]
 	elif mode_level == SEQUENCE_LEVEL:
-		var route := SequenceRoute.build(grid_size, palette.slice(0, color_count), last_layout_seed, sequence_length)
+		var route := SequenceRoute.build(grid_size, palette.slice(0, color_count), last_layout_seed, sequence_length, _ring_only)
 		tile_color_ids = route["layout"]
 		_routes_by_start = route["routes"]
 	else:
-		tile_color_ids = BoardGenerator.generate(grid_size, palette, color_count, last_layout_seed)
+		tile_color_ids = BoardGenerator.generate(grid_size, palette, color_count, last_layout_seed, _ring_only)
 
 
 func get_board_replay_code() -> String:
@@ -375,6 +381,7 @@ func get_board_replay_code() -> String:
 	replay.level = level
 	replay.round_in_level = round_in_level
 	replay.mode_level = mode_level
+	replay.ring_only = _ring_only
 	if level > LAST_LEVEL and mode_level == SEQUENCE_LEVEL:
 		replay.sequence_length = sequence_length
 	return replay.code()

@@ -7,10 +7,11 @@ const MAX_SIDE := 5
 
 
 static func generate(side: int, palette: PackedInt32Array, active_count: int,
-		layout_seed: int) -> PackedInt32Array:
+		layout_seed: int, ring_only: bool = false) -> PackedInt32Array:
 	if side < MIN_SIDE or side > MAX_SIDE or palette.is_empty():
 		return PackedInt32Array()
-	var used := clampi(active_count, 1, mini(palette.size(), side * side))
+	var tile_count := 4 * (side - 1) if ring_only else side * side
+	var used := clampi(active_count, 1, mini(palette.size(), tile_count))
 	var colors := palette.slice(0, used)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = layout_seed
@@ -19,10 +20,31 @@ static func generate(side: int, palette: PackedInt32Array, active_count: int,
 	_shuffle(colors, rng)
 	var layout := PackedInt32Array()
 	layout.resize(side * side)
+	if ring_only:
+		layout.fill(-1)
+		var cells := ring_cells(side)
+		for index in cells.size():
+			var cell := cells[index]
+			layout[cell.y * side + cell.x] = colors[index % used]
+		return layout
 	for index in layout.size():
 		layout[index] = colors[index % used]
 	_shuffle(layout, rng)
 	return layout
+
+
+static func ring_cells(side: int) -> Array[Vector2i]:
+	var cells: Array[Vector2i] = []
+	var last := side - 1
+	for offset in last:
+		cells.append(Vector2i(offset, 0))
+	for offset in last:
+		cells.append(Vector2i(last, offset))
+	for offset in last:
+		cells.append(Vector2i(last - offset, last))
+	for offset in last:
+		cells.append(Vector2i(0, last - offset))
+	return cells
 
 
 static func _shuffle(values: PackedInt32Array, rng: RandomNumberGenerator) -> void:

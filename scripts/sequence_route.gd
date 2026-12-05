@@ -5,11 +5,14 @@ const BoardGenerator = preload("res://scripts/board_generator.gd")
 const COLOR_COUNT := 4
 
 
-static func build(side: int, palette: PackedInt32Array, layout_seed: int, count: int) -> Dictionary:
+static func build(side: int, palette: PackedInt32Array, layout_seed: int, count: int,
+		ring_only: bool = false) -> Dictionary:
 	var bounds := Rect2i(0, 0, side, side)
 	var colors := palette.slice(0, COLOR_COUNT)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = layout_seed
+	if ring_only:
+		return _build_ring(side, colors, layout_seed, count, rng)
 	var layout := PackedInt32Array()
 	for attempt in 4:
 		var seed_for_board := layout_seed if attempt == 0 else rng.randi()
@@ -28,6 +31,21 @@ static func build(side: int, palette: PackedInt32Array, layout_seed: int, count:
 				index = posmod(col - row, COLOR_COUNT)
 			layout[row * side + col] = colors[(index + offset) % COLOR_COUNT]
 	return {"layout": layout, "routes": _routes_for_board(layout, bounds, colors, count, rng)}
+
+
+static func _build_ring(side: int, colors: PackedInt32Array, layout_seed: int, count: int,
+		rng: RandomNumberGenerator) -> Dictionary:
+	var cells := BoardGenerator.ring_cells(side)
+	var layout := BoardGenerator.generate(side, colors, COLOR_COUNT, layout_seed, true)
+	var routes := {}
+	for index in cells.size():
+		var direction := -1 if rng.randi_range(0, 1) == 0 else 1
+		var route := PackedInt32Array()
+		for step in range(1, count + 1):
+			var target := cells[posmod(index + direction * step, cells.size())]
+			route.append(layout[target.y * side + target.x])
+		routes[cells[index]] = route
+	return {"layout": layout, "routes": routes}
 
 
 static func _routes_for_board(layout: PackedInt32Array, bounds: Rect2i, colors: PackedInt32Array,

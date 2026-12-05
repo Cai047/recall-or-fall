@@ -73,7 +73,18 @@ func get_tile_at_position(world_position: Vector3) -> Vector2i:
 
 # A character's feet can span the narrow seam between two tiles during READY.
 func get_nearest_tile(world_position: Vector3) -> Vector2i:
-	return _map.nearest_cell(to_local(world_position), tile_size, tile_gap)
+	var local_position := to_local(world_position)
+	var nearest := _map.nearest_cell(local_position, tile_size, tile_gap)
+	if nearest == BoardMap.INVALID_CELL or _tiles.has(nearest):
+		return nearest
+	var shortest_distance := INF
+	for coords: Vector2i in _tiles:
+		var tile: BoardTile = _tiles[coords]
+		var distance := local_position.distance_squared_to(tile.position)
+		if distance < shortest_distance:
+			shortest_distance = distance
+			nearest = coords
+	return nearest
 
 
 func get_active_color_ids() -> PackedInt32Array:
@@ -147,6 +158,8 @@ func _build_board(animate_entry: bool = false) -> void:
 		for column in range(grid_size):
 			var coords := Vector2i(column, row)
 			var color_id := get_tile_color_id(coords)
+			if color_id == -1:
+				continue
 			var color := get_color(color_id)
 			var tile := BoardTile.new()
 			tile.name = "Tile_%d_%d" % [column, row]
