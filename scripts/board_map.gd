@@ -50,7 +50,7 @@ func local_center(coords: Vector2i, tile_width: float, gap: float) -> Vector3:
 	return Vector3((coords.x - half_side) * pitch, 0.0, (coords.y - half_side) * pitch)
 
 
-func cell_at(local_point: Vector3, tile_width: float, gap: float) -> Vector2i:
+func nearest_cell(local_point: Vector3, tile_width: float, gap: float) -> Vector2i:
 	if side == 0 or not local_point.is_finite():
 		return INVALID_CELL
 	var pitch := tile_width + gap
@@ -59,7 +59,13 @@ func cell_at(local_point: Vector3, tile_width: float, gap: float) -> Vector2i:
 	# gapless boards. The footprint comparison rejects points beyond it.
 	var col := clampi(floori(local_point.x / pitch + half_side + 0.5), 0, side - 1)
 	var row := clampi(floori(local_point.z / pitch + half_side + 0.5), 0, side - 1)
-	var coords := Vector2i(col, row)
+	return Vector2i(col, row)
+
+
+func cell_at(local_point: Vector3, tile_width: float, gap: float) -> Vector2i:
+	var coords := nearest_cell(local_point, tile_width, gap)
+	if coords == INVALID_CELL:
+		return coords
 	var offset := local_point - local_center(coords, tile_width, gap)
 	if absf(offset.x) > tile_width * 0.5 or absf(offset.z) > tile_width * 0.5:
 		return INVALID_CELL

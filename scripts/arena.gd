@@ -71,6 +71,11 @@ func get_tile_at_position(world_position: Vector3) -> Vector2i:
 	return _map.cell_at(to_local(world_position), tile_size, tile_gap)
 
 
+# A character's feet can span the narrow seam between two tiles during READY.
+func get_nearest_tile(world_position: Vector3) -> Vector2i:
+	return _map.nearest_cell(to_local(world_position), tile_size, tile_gap)
+
+
 func get_active_color_ids() -> PackedInt32Array:
 	return _map.active_colors()
 
@@ -121,12 +126,16 @@ func set_colors_visible(show_colors: bool) -> void:
 		(top.material_override as StandardMaterial3D).albedo_color = color
 
 
-func keep_matching_tiles(target_color_id: int) -> void:
+func keep_matching_tiles(target_color_id: int, falling_player: PhysicsBody3D = null) -> void:
 	for coords in _tiles:
 		var tile: BoardTile = _tiles[coords]
 		var matches := get_tile_color_id(coords) == target_color_id
 		tile.collision_layer = 1 if matches else 0
 		tile.set_eliminated_visual(not matches)
+		if matches and falling_player != null:
+			# The player's feet can be on a wrong tile while the capsule
+			# overlaps a safe neighbor. Only this board is ignored for the fall.
+			falling_player.add_collision_exception_with(tile)
 
 
 func _build_board(animate_entry: bool = false) -> void:

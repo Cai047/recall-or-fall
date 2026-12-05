@@ -7,7 +7,7 @@ const BoardGenerator = preload("res://scripts/board_generator.gd")
 const ARG_PREFIX := "--board="
 const VERSION := "v1"
 const CAMPAIGN_VERSION := "v3"
-const LAST_LEVEL := 6
+const LAST_LEVEL := 7
 const MAX_SEED := 0xffffffff
 
 var side: int

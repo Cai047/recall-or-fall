@@ -3,12 +3,14 @@ extends Node
 
 const BoardGenerator = preload("res://scripts/board_generator.gd")
 const BoardReplay = preload("res://scripts/board_replay.gd")
+const SequenceRoute = preload("res://scripts/sequence_route.gd")
 const ROUNDS_PER_LEVEL := 3
 const STARTING_LIVES := 3
 const FROZEN_LEVEL := 4
 const WAIT_LEVEL := 5
 const WARM_LEVEL := 6
-const LAST_LEVEL := WARM_LEVEL
+const SEQUENCE_LEVEL := 7
+const LAST_LEVEL := SEQUENCE_LEVEL
 const WAIT_SECONDS := 3.0
 const POINTS_PER_ROUND := [30, 30, 40]
 
@@ -35,6 +37,7 @@ class Result:
 enum Phase { READY, MEMORIZE, HIDE, MOVE, CHECK, RESULT, GAME_OVER, WAIT }
 
 signal state_changed
+signal sequence_step_completed
 signal round_finished(result: Result)
 signal restart_countdown_changed(seconds_left: float)
 
@@ -53,11 +56,18 @@ var phase: Phase = Phase.READY
 var level := 1
 var round_in_level := 1
 var mode_level := 1
+var sequence_length: int:
+	get:
+		if mode_level != SEQUENCE_LEVEL:
+			return 0
+		return 3 if round_in_level == ROUNDS_PER_LEVEL else 2
 var _starting_lives := 99 if "--playtest-99-lives" in OS.get_cmdline_user_args() else STARTING_LIVES
 var lives := _starting_lives
 var score := 0
 var seconds_remaining := 0.0
 var target_color_id := -1
+var target_sequence := PackedInt32Array()
+var completed_steps := 0
 var memorize_elapsed := 0.0
 var move_elapsed := 0.0
 var movement_allowed := false
@@ -76,6 +86,7 @@ var auto_retry_pending: bool:
 var _layout_seeds := RandomNumberGenerator.new()
 var _initial_replay: BoardReplay
 var _fall_retry_remaining := -1.0
+var _routes_by_start := {}
 var _arena: SkyArena
 var _player: RecallPlayer
 var _hud: CanvasLayer
@@ -94,9 +105,6 @@ func initialize(arena: SkyArena, player: RecallPlayer, hud: CanvasLayer) -> void
 	_player.fell.connect(_on_player_fell)
 	_player.mouse_capture_changed.connect(_on_capture_changed)
 	_initial_replay = BoardReplay.from_arguments(OS.get_cmdline_user_args(), arena.get_color_ids().size())
-	if _initial_replay != null and _initial_replay.level > LAST_LEVEL:
-		push_warning("This replay references a level outside this campaign.")
-		_initial_replay = null
 	if _initial_replay != null:
 		level = _initial_replay.level
 		mode_level = _initial_replay.mode_level
@@ -116,6 +124,9 @@ func _configure_level() -> void:
 		2:
 			memorize_seconds = 2.0
 			move_seconds = 3.0
+		SEQUENCE_LEVEL:
+			memorize_seconds = 4.0
+			move_seconds = 3.0
 		_:
 			memorize_seconds = 3.0
 			move_seconds = 3.0
@@ -125,6 +136,8 @@ func start_round() -> void:
 	_fall_retry_remaining = -1.0
 	result = null
 	target_color_id = -1
+	target_sequence.clear()
+	completed_steps = 0
 	memorize_elapsed = 0.0
 	move_elapsed = 0.0
 	_change_phase(Phase.READY)
@@ -144,7 +157,6 @@ func restart_round() -> void:
 		else:
 			level = mini(level + 1, LAST_LEVEL)
 			round_in_level = 1
-		if round_in_level == 1:
 			mode_level = level
 			_configure_level()
 	start_round()
@@ -185,7 +197,10 @@ func _process(delta: float) -> void:
 			move_elapsed += minf(delta, seconds_remaining)
 			seconds_remaining = maxf(0.0, seconds_remaining - delta)
 			if seconds_remaining == 0.0:
-				_change_phase(Phase.CHECK)
+				if mode_level == SEQUENCE_LEVEL:
+					_check_standing_tile()
+				else:
+					_change_phase(Phase.CHECK)
 				return
 		Phase.RESULT:
 			if result.passed:
@@ -227,8 +242,13 @@ func _change_phase(next_phase: Phase) -> void:
 		Phase.MOVE:
 			_set_movement_allowed(true)
 			seconds_remaining = move_seconds
-			var colors := _arena.get_active_color_ids()
-			target_color_id = colors[randi_range(0, colors.size() - 1)]
+			if mode_level == SEQUENCE_LEVEL:
+				var start_tile := _arena.get_nearest_tile(_player.global_position)
+				target_sequence = _routes_by_start[start_tile]
+				target_color_id = target_sequence[0]
+			else:
+				var colors := _arena.get_active_color_ids()
+				target_color_id = colors[randi_range(0, colors.size() - 1)]
 		Phase.CHECK:
 			_set_movement_allowed(false)
 			_publish_state()
@@ -238,7 +258,10 @@ func _change_phase(next_phase: Phase) -> void:
 			_set_movement_allowed(false)
 			seconds_remaining = 2.0 if result.passed else 0.0
 			_arena.set_colors_visible(true)
-			_arena.keep_matching_tiles(target_color_id if result.passed else -1)
+			if mode_level == SEQUENCE_LEVEL and result.reason == Result.Reason.WRONG_COLOR:
+				_arena.keep_matching_tiles(target_color_id, _player)
+			else:
+				_arena.keep_matching_tiles(target_color_id if result.passed else -1)
 			_publish_state()
 			round_finished.emit(result)
 			return
@@ -257,7 +280,17 @@ func _check_standing_tile() -> void:
 		reason = Result.Reason.AIRBORNE
 	elif color_id != target_color_id:
 		reason = Result.Reason.WRONG_COLOR
-	_finish_round(reason, tile)
+	if reason != Result.Reason.CORRECT or mode_level != SEQUENCE_LEVEL:
+		_finish_round(reason, tile)
+		return
+	completed_steps += 1
+	if completed_steps == target_sequence.size():
+		_finish_round(Result.Reason.CORRECT, tile)
+		return
+	target_color_id = target_sequence[completed_steps]
+	seconds_remaining = move_seconds
+	_publish_state()
+	sequence_step_completed.emit()
 
 
 func _tick_restart_countdown(remaining: float, delta: float) -> float:
@@ -278,7 +311,12 @@ func _generate_layout() -> void:
 		last_layout_seed = _initial_replay.layout_seed
 		_initial_replay = null
 	_arena.warm_palette = mode_level == WARM_LEVEL
-	tile_color_ids = BoardGenerator.generate(grid_size, palette, color_count, last_layout_seed)
+	if mode_level == SEQUENCE_LEVEL:
+		var route := SequenceRoute.build(grid_size, palette.slice(0, color_count), last_layout_seed, sequence_length)
+		tile_color_ids = route["layout"]
+		_routes_by_start = route["routes"]
+	else:
+		tile_color_ids = BoardGenerator.generate(grid_size, palette, color_count, last_layout_seed)
 
 
 func get_board_replay_code() -> String:
