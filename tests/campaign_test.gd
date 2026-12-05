@@ -6,6 +6,11 @@ const DIRECTIONS := [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT, Vector2i.UP]
 const POINTS := [30, 30, 40]
 
 var controller: RoundController
+var stats: Label
+var ready_overlay: CenterContainer
+var ready_heading: Label
+var ready_mode: Label
+var ready_rule: Label
 var wait_overlay: CenterContainer
 var wait_countdown: Label
 var target_row: HBoxContainer
@@ -33,6 +38,11 @@ func _run() -> void:
 	audio = game.get_node("RoundAudio")
 	root.add_child(game)
 	current_scene = game
+	stats = game.get_node("HUD").get("_stats")
+	ready_overlay = game.get_node("HUD").get("_ready_overlay")
+	ready_heading = game.get_node("HUD").get("_ready_heading")
+	ready_mode = game.get_node("HUD").get("_ready_mode")
+	ready_rule = game.get_node("HUD").get("_ready_rule")
 	wait_overlay = game.get_node("HUD").get("_wait_overlay")
 	wait_countdown = game.get_node("HUD").get("_wait_countdown")
 	target_row = game.get_node("HUD").get("_target_row")
@@ -42,10 +52,10 @@ func _run() -> void:
 	controller.round_finished.connect(func(_result: RoundController.Result) -> void: finishes += 1)
 	_check(controller.lives == 3 and controller.score == 0, "a new run starts with three lives and zero points")
 	var expected_score := 0
-	for level in range(1, 8):
+	for level in range(1, 9):
 		for round_number in range(1, 4):
 			var mode := controller.mode_level
-			_check(mode == level, "mode for level %d" % level)
+			_check(mode == level if level <= 7 else mode in range(4, 8), "mode for level %d" % level)
 			_check(controller.level == level and controller.round_in_level == round_number,
 				"level %d, round %d" % [level, round_number])
 			_enter_move(mode)
@@ -68,13 +78,15 @@ func _run() -> void:
 			controller._process(0.05)
 			_check(controller.score == expected_score, "the result can be displayed repeatedly without scoring again")
 			controller._process(controller.seconds_remaining)
-	_check(controller.score == 700, "all seven levels award one hundred points each")
-	_check(controller.level == 7 and controller.round_in_level == 1 and controller.phase == RoundController.Phase.READY,
-		"clearing the last round returns to the final level for practice")
-	_enter_move(7, false)
-	await _play_sequence(1)
+	_check(controller.endless_round == 4 and controller.score == 800, "three endless wins earn 100 points and advance to round four")
+	_enter_move(controller.mode_level)
+	if controller.mode_level == 7:
+		await _play_sequence(1)
+	else:
+		await _stand_on(_find_tile(controller.target_color_id, false))
+		controller._process(controller.move_seconds)
 	await _wait_for_fall_and_retry()
-	_check(controller.phase == RoundController.Phase.GAME_OVER and controller.score == 700 and controller.lives == 0,
+	_check(controller.phase == RoundController.Phase.GAME_OVER and controller.score == 800 and controller.lives == 0,
 		"third failure ends the run and preserves its score")
 	controller._process(10.0)
 	_check(controller.phase == RoundController.Phase.GAME_OVER, "the final score stays on screen")
@@ -121,6 +133,10 @@ func _run() -> void:
 			controller.start_round()
 			_enter_move(7, false)
 			await _play_sequence(wrong_index)
+	await _check_endless_draws()
+	controller.ready_seconds = 1.5
+	controller.start_round()
+	_check(controller.seconds_remaining == 3.5, "endless adds two seconds to the configured ready time")
 	game.queue_free()
 	await process_frame
 	for frame in 12:
@@ -128,6 +144,73 @@ func _run() -> void:
 		await process_frame
 	print("Campaign: %d checks, %d failures." % [checks, failures])
 	quit(1 if failures else 0)
+
+
+func _check_endless_draws() -> void:
+	seed(1924)
+	controller.level = 7
+	controller.round_in_level = 3
+	var seen_modes_by_position := {}
+	var seen_lengths_by_position := {}
+	var changes_by_position := {}
+	var retried_lengths := {}
+	var previous_mode := -1
+	var repeated := false
+	for number in range(1, 181):
+		# Fast-forward completed rounds through the actual progression and rule draw.
+		controller.result = RoundController.Result.new()
+		controller.result.reason = RoundController.Result.Reason.CORRECT
+		controller.restart_round()
+		var position := (number - 1) % 3 + 1
+		var mode := controller.mode_level
+		_check(controller.endless_round == number and controller.round_in_level == position
+			and mode in range(4, 8), "endless advances one round and draws from levels four through seven")
+		_check(stats.text.begins_with("Endless · Round %d " % number) and not stats.text.contains("/3"),
+			"the HUD counts endless rounds continuously")
+		if previous_mode == mode:
+			repeated = true
+		elif previous_mode >= 0:
+			changes_by_position[position] = true
+		previous_mode = mode
+		var mode_key := Vector2i(position, mode)
+		var first_mode := not seen_modes_by_position.has(mode_key)
+		seen_modes_by_position[mode_key] = true
+		if mode == 7:
+			var count := controller.sequence_length
+			var length_key := Vector2i(position, count)
+			if not seen_lengths_by_position.has(length_key):
+				_check(count in [2, 3], "endless sequence draws two or three targets")
+				_enter_move(mode, false)
+				seen_lengths_by_position[length_key] = true
+				if not retried_lengths.has(count):
+					controller.lives = 2
+					var score_before := controller.score
+					await _play_sequence(0)
+					await _wait_for_fall_and_retry()
+					_check(controller.endless_round == number and controller.mode_level == mode
+						and controller.sequence_length == count and controller.lives == 1 and controller.score == score_before,
+						"endless retries preserve the round, mode, sequence length and score")
+					_enter_move(mode, false)
+					retried_lengths[count] = true
+		elif first_mode:
+			_check_ready_prompt()
+		if seen_modes_by_position.size() == 12 and seen_lengths_by_position.size() == 6 and changes_by_position.size() == 3 and repeated:
+			break
+	_check(seen_modes_by_position.size() == 12 and changes_by_position.size() == 3 and repeated,
+		"every round position can draw any mode, switch modes, or repeat a mode")
+	_check(seen_lengths_by_position.size() == 6 and retried_lengths.size() == 2,
+		"two- and three-target routes both appear at every scoring position")
+
+
+func _check_ready_prompt() -> void:
+	var mode_names := {4: "Frozen Memory", 5: "Delayed Recall", 6: "Close Shades", 7: "Color Sequence"}
+	_check(ready_overlay.is_visible_in_tree() and ready_heading.is_visible_in_tree()
+		and ready_heading.text.to_lower().contains("get ready"), "endless introduces the selected rule during Get Ready")
+	_check(ready_mode.is_visible_in_tree() and ready_mode.text == mode_names.get(controller.mode_level, "")
+		and ready_rule.is_visible_in_tree() and not ready_rule.text.is_empty(), "Get Ready names the active mode and explains its rule")
+	if controller.mode_level == 7:
+		_check(ready_rule.text == "Find 2 or 3 colors in order.", "endless introduces the sequence rule without giving away its length")
+	_check_sequence_hidden()
 
 
 func _enter_move(mode: int, try_new_start := true) -> void:
@@ -144,8 +227,17 @@ func _enter_move(mode: int, try_new_start := true) -> void:
 	_check(controller.movement_allowed and player.controls_enabled, "the player can move during get-ready")
 	_check(_surface_color(Vector2i.ZERO).is_equal_approx(arena.HIDDEN_COLOR), "get-ready time does not extend the memory clock")
 	_check_sequence_hidden()
-	_check(controller.seconds_remaining == 2.0, "campaign rounds start with two seconds of Get Ready")
+	if controller.level > 7:
+		_check(controller.seconds_remaining == 4.0, "endless rounds start with four seconds to read the rule")
+		_check_ready_prompt()
+		controller._process(3.9)
+		_check(controller.phase == RoundController.Phase.READY and is_equal_approx(controller.seconds_remaining, 0.1),
+			"endless still shows Get Ready after 3.9 seconds")
+		_check_ready_prompt()
+	else:
+		_check(controller.seconds_remaining == 2.0, "campaign rounds start with two seconds of Get Ready")
 	controller._process(controller.seconds_remaining)
+	_check(not ready_overlay.is_visible_in_tree(), "the mode introduction clears when memory begins")
 	_check(controller.phase == RoundController.Phase.MEMORIZE and controller.seconds_remaining == timers.x
 		and controller.movement_allowed == (mode != 4) and player.controls_enabled == (mode != 4),
 		"only level four locks movement during memory")
@@ -190,7 +282,9 @@ func _enter_move(mode: int, try_new_start := true) -> void:
 	if not expected_after_move.is_empty():
 		_check(controller.target_sequence == expected_after_move, "the sequence starts where memory ended")
 	if mode == 7:
-		var count := 3 if controller.round_in_level == 3 else 2
+		var count := controller.sequence_length
+		if controller.level <= 7:
+			_check(count == (3 if controller.round_in_level == 3 else 2), "campaign sequence lengths are two, two, three")
 		_check(sequence_row.is_visible_in_tree() and controller.target_sequence.size() == count,
 			"the ordered prompt appears on the gray board at MOVE")
 		for index in sequence_row.get_child_count():
@@ -218,7 +312,7 @@ func _check_sequence_hidden() -> void:
 
 
 func _play_sequence(wrong_index: int = -1) -> void:
-	var count := 3 if controller.round_in_level == 3 else 2
+	var count := controller.sequence_length
 	if not _check(controller.target_sequence.size() == count and controller.completed_steps == 0, "sequence length and fresh checkmarks"):
 		return
 	var initial_cues := step_cues

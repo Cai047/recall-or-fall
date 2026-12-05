@@ -11,6 +11,7 @@ const WAIT_LEVEL := 5
 const WARM_LEVEL := 6
 const SEQUENCE_LEVEL := 7
 const LAST_LEVEL := SEQUENCE_LEVEL
+const ENDLESS_HINT_EXTRA_SECONDS := 2.0
 const WAIT_SECONDS := 3.0
 const POINTS_PER_ROUND := [30, 30, 40]
 
@@ -56,10 +57,15 @@ var phase: Phase = Phase.READY
 var level := 1
 var round_in_level := 1
 var mode_level := 1
+var endless_round: int:
+	get:
+		return maxi(0, (level - LAST_LEVEL - 1) * ROUNDS_PER_LEVEL + round_in_level)
 var sequence_length: int:
 	get:
 		if mode_level != SEQUENCE_LEVEL:
 			return 0
+		if level > LAST_LEVEL:
+			return _endless_sequence_length
 		return 3 if round_in_level == ROUNDS_PER_LEVEL else 2
 var _starting_lives := 99 if "--playtest-99-lives" in OS.get_cmdline_user_args() else STARTING_LIVES
 var lives := _starting_lives
@@ -85,6 +91,7 @@ var auto_retry_pending: bool:
 
 var _layout_seeds := RandomNumberGenerator.new()
 var _initial_replay: BoardReplay
+var _endless_sequence_length := 0
 var _fall_retry_remaining := -1.0
 var _routes_by_start := {}
 var _arena: SkyArena
@@ -109,6 +116,7 @@ func initialize(arena: SkyArena, player: RecallPlayer, hud: CanvasLayer) -> void
 		level = _initial_replay.level
 		mode_level = _initial_replay.mode_level
 		round_in_level = _initial_replay.round_in_level
+		_endless_sequence_length = _initial_replay.sequence_length
 	_configure_level()
 	_on_capture_changed(_player.mouse_captured)
 	start_round()
@@ -155,8 +163,13 @@ func restart_round() -> void:
 		if round_in_level < ROUNDS_PER_LEVEL:
 			round_in_level += 1
 		else:
-			level = mini(level + 1, LAST_LEVEL)
+			level += 1
 			round_in_level = 1
+		if level > LAST_LEVEL:
+			mode_level = randi_range(FROZEN_LEVEL, LAST_LEVEL)
+			_endless_sequence_length = randi_range(2, 3) if mode_level == SEQUENCE_LEVEL else 0
+			_configure_level()
+		elif round_in_level == 1:
 			mode_level = level
 			_configure_level()
 	start_round()
@@ -222,6 +235,8 @@ func _change_phase(next_phase: Phase) -> void:
 		Phase.READY:
 			_set_movement_allowed(true)
 			seconds_remaining = ready_seconds
+			if level > LAST_LEVEL:
+				seconds_remaining += ENDLESS_HINT_EXTRA_SECONDS
 			_generate_layout()
 			var center := floori(grid_size * 0.5)
 			_arena.apply_layout(grid_size, tile_color_ids)
@@ -324,6 +339,8 @@ func get_board_replay_code() -> String:
 	replay.level = level
 	replay.round_in_level = round_in_level
 	replay.mode_level = mode_level
+	if level > LAST_LEVEL and mode_level == SEQUENCE_LEVEL:
+		replay.sequence_length = sequence_length
 	return replay.code()
 
 

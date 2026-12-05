@@ -18,6 +18,10 @@ var _target_swatch: ColorRect
 var _target_name: Label
 var _sequence_row: HBoxContainer
 var _sequence_steps: Array[HBoxContainer] = []
+var _ready_overlay: CenterContainer
+var _ready_heading: Label
+var _ready_mode: Label
+var _ready_rule: Label
 var _wait_overlay: CenterContainer
 var _wait_countdown: Label
 var _game_over: CenterContainer
@@ -73,6 +77,18 @@ func _ready() -> void:
 	guide.add_child(_capture_hint)
 	update_sprint_hint(false)
 
+	_ready_overlay = _center_overlay()
+	var ready_panel := _panel()
+	_ready_overlay.add_child(ready_panel)
+	var ready_column := VBoxContainer.new()
+	ready_panel.add_child(ready_column)
+	_ready_heading = _label("", 19, ACCENT)
+	_ready_mode = _label("", 34)
+	_ready_rule = _label("", 18, MUTED)
+	for label in [_ready_heading, _ready_mode, _ready_rule]:
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		ready_column.add_child(label)
+
 	_wait_overlay = _center_overlay()
 	var wait_panel := _panel()
 	_wait_overlay.add_child(wait_panel)
@@ -112,14 +128,23 @@ func update_capture_hint(captured: bool) -> void:
 
 
 func update_round(controller: Controller, target_color: Color, target_color_name: String) -> void:
-	var stage := "Level %d · %s    Round %d/%d" % [
-		controller.level, _mode_name(controller.mode_level), controller.round_in_level, Controller.ROUNDS_PER_LEVEL]
+	var endless := controller.level > Controller.LAST_LEVEL
+	var show_ready := endless and controller.phase == Controller.Phase.READY
+	var stage: String
+	if endless:
+		stage = "Endless · Round %d" % controller.endless_round
+		if not show_ready:
+			stage += " · " + _mode_name(controller.mode_level)
+	else:
+		stage = "Level %d · %s    Round %d/%d" % [
+			controller.level, _mode_name(controller.mode_level), controller.round_in_level, Controller.ROUNDS_PER_LEVEL]
 	_stats.text = "%s    Lives %d    Score %d" % [stage, controller.lives, controller.score]
 	_game_over.visible = controller.phase == Controller.Phase.GAME_OVER
 	_round_status.visible = _round_mode and not _game_over.visible
 	var waiting := controller.phase == Controller.Phase.WAIT
+	_ready_overlay.visible = _round_mode and show_ready
 	_wait_overlay.visible = _round_mode and waiting
-	_phase.visible = not waiting
+	_phase.visible = not waiting and not show_ready
 	if _game_over.visible:
 		_final_score.text = "Final score   %d" % controller.score
 		return
@@ -130,6 +155,10 @@ func update_round(controller: Controller, target_color: Color, target_color_name
 		Controller.Phase.READY:
 			_phase.text = "Get ready · %ds" % seconds
 			_instruction.text = _ready_hint(controller)
+			if show_ready:
+				_ready_heading.text = _phase.text
+				_ready_mode.text = _mode_name(controller.mode_level)
+				_ready_rule.text = _instruction.text
 		Controller.Phase.MEMORIZE:
 			_phase.text = "Memorize · %ds" % seconds
 			_instruction.text = _memory_hint(controller)
@@ -152,8 +181,8 @@ func update_round(controller: Controller, target_color: Color, target_color_name
 			if controller.result.passed:
 				_phase.text = "Round clear!" if sequence_mode else "Correct!"
 				var next := "Next round"
-				if controller.round_in_level == Controller.ROUNDS_PER_LEVEL and controller.level < Controller.LAST_LEVEL:
-					next = "Next level"
+				if not endless and controller.round_in_level == Controller.ROUNDS_PER_LEVEL:
+					next = "Endless mode" if controller.level == Controller.LAST_LEVEL else "Next level"
 				_instruction.text = "%s in %ds." % [next, seconds]
 			else:
 				_phase.text = _failure_message(controller.result.reason)
@@ -161,7 +190,7 @@ func update_round(controller: Controller, target_color: Color, target_color_name
 					var landed := controller.get_target_name(controller.color_id_at(controller.result.selected_tile))
 					_phase.text = "Step %d · Needed %s, standing on %s" % [controller.completed_steps + 1, target_color_name, landed]
 				_instruction.text = "Retrying this round…" if controller.lives > 0 else "Out of lives."
-	_instruction.visible = not _instruction.text.is_empty()
+	_instruction.visible = not show_ready and not _instruction.text.is_empty()
 	_target_row.visible = not waiting and not sequence_mode and controller.target_color_id >= 0
 	if _target_row.visible:
 		_target_swatch.color = target_color
@@ -189,6 +218,8 @@ func _ready_hint(controller: Controller) -> String:
 		Controller.WARM_LEVEL:
 			return "Look closely at the four shades. Find the one shown."
 		Controller.SEQUENCE_LEVEL:
+			if controller.level > Controller.LAST_LEVEL:
+				return "Find 2 or 3 colors in order."
 			var count := 3 if controller.round_in_level == Controller.ROUNDS_PER_LEVEL else 2
 			return "Find %d colors in order. Stand on each when its timer ends." % count
 	return "Move to your starting spot."
