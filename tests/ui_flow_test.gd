@@ -33,7 +33,7 @@ func _run() -> void:
 	_check(app.round_controller.phase == RoundController.Phase.READY and app.player.controls_enabled, "Normal READY keeps gameplay movement available.")
 	_check(is_equal_approx(app.round_controller.ready_seconds, 2.0), "Normal rounds preserve their two-second ready phase.")
 	var card: Control = hud.get("_card")
-	_check(hud.intro.visible and card.position.y >= 80.0 and card.size.y < root.get_visible_rect().size.y * 0.5, "The READY card occupies only the upper portion of the screen.")
+	_check(hud.intro.visible and card.get_global_rect().position.y >= hud.progress.get_global_rect().end.y and card.get_global_rect().end.y < root.get_visible_rect().size.y * 0.5, "The READY card stays below progress and within the upper half of the screen.")
 	_check(hud.get("_hearts").size() == 3 and hud.score_label.text == "Score 0" and hud.progress.text == "Level 1 · Round 1/3", "HUD starts with three hearts, score, and exact campaign progress.")
 	_check(not app.round_controller.colors_visible and not _target_visible(hud), "READY does not reveal the target before memorization.")
 	var start: Vector3 = app.player.global_position

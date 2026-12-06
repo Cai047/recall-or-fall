@@ -114,7 +114,7 @@ func _test_sprint_entry() -> void:
 	_check(controller.level == 3 and controller.round_in_level == 1 and controller.sprint_tutorial and controller.phase == RoundController.Phase.MOVE, "The sprint lesson enters MOVE directly without introduction or preparation.")
 	_check(player.controls_enabled and player.is_physics_processing() and player.sprint_unlocked and controller.colors_visible, "Sprint entry immediately enables movement and shows the board.")
 	_check(not hud.intro.visible and not hud.start_prompt.visible and not hud.target_row.visible and not hud.get("_sequence_row").visible, "Sprint entry has no Space prompt, second teaching card or color target.")
-	_check(hud.phase_label.visible and hud.phase_label.text == "Hold Shift to sprint to the opposite row." and not hud.get("_instruction").visible and not hud.countdown.visible, "Idle sprint entry displays only the short Shift instruction in the central HUD.")
+	_check(hud.phase_label.visible and hud.phase_label.text == "Hold Shift to sprint to the cyan tiles." and not hud.get("_instruction").visible and not hud.countdown.visible, "Idle sprint entry explicitly names the cyan tiles and the Shift key.")
 	var time_limit := controller.seconds_remaining
 	await _frames(30)
 	controller._process(60.0)
@@ -132,7 +132,7 @@ func _test_sprint_entry() -> void:
 	app.resume_game()
 	controller.set_process(false)
 	await _frames(2)
-	_check(hud.phase_label.text == "Hold V to sprint to the opposite row." and not hud.countdown.visible, "Resuming an idle sprint lesson immediately updates its rebound sprint key.")
+	_check(hud.phase_label.text == "Hold V to sprint to the cyan tiles." and not hud.countdown.visible, "Resuming an idle sprint lesson updates its rebound key while retaining the cyan target.")
 	_key(KEY_SPACE)
 	await _frames(2)
 	_check(controller.phase == RoundController.Phase.MOVE and is_equal_approx(controller.seconds_remaining, time_limit) and not controller.confirm_level_intro(), "Space is unnecessary and cannot start the idle sprint clock.")

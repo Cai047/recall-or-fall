@@ -26,7 +26,7 @@ After confirmation, normal preparation lasts its full 2 seconds with movement av
 
 Starting Level 4 or 7 saves a checkpoint for the current run. If you run out of lives during the campaign, Run Summary lets you continue from your latest checkpoint with three lives and the score you had when you reached it. **Play again** starts a fresh run and keeps your settings and best score.
 
-Central hints use outlined text without a background panel. They sit 12 pixels lower than the original HUD; target swatches, text and timers are approximately 18% larger, with a compact sequence layout for narrow viewports.
+Central hints use outlined text without a background panel. They sit 45 pixels higher than the previous HUD, leaving more of the board visible below; target swatches, text and timers retain their enlarged sizes, with a compact sequence layout for narrow viewports.
 
 ## Reproducing a board
 
