@@ -63,43 +63,31 @@ func _test_campaign_introductions() -> void:
 	var controller := app.round_controller
 	for level in range(1, RoundController.LAST_LEVEL + 1):
 		var hud := app.game.get_node("HUD")
-		_check(controller.level == level and controller.round_in_level == 1 and controller.phase == RoundController.Phase.INTRO, "Level %d first round awaits a level introduction." % level)
-		_check(hud.intro.visible and hud.start_prompt.visible and hud.start_prompt.text == "Press Space to start", "Level %d displays the explicit Space confirmation prompt." % level)
-		_check(hud.get("_ready_heading").text.contains(str(level)) and not hud.get("_ready_mode").text.is_empty() and not hud.get("_ready_rule").text.is_empty(), "Level %d introduction names the level and explains its rule." % level)
-		_check(not hud.countdown.visible and not hud.target_row.visible and not hud.get("_sequence_row").visible, "Level %d introduction hides clocks and target answers." % level)
-		var code_before := controller.get_board_replay_code()
-		var position_before: Vector3 = app.player.global_position
-		var spawn_before: Vector3 = app.player.spawn_point
-		controller._process(60.0)
-		_check(controller.phase == RoundController.Phase.INTRO and app.player.global_position.is_equal_approx(position_before), "Level %d reading can continue indefinitely without consuming game time." % level)
-		if level == 1:
-			var rule: String = hud.get("_ready_rule").text.to_lower()
-			_check(rule.contains("memorize") and rule.contains("gray") and rule.contains("countdown ends") and rule.contains("shown on screen"), "The first introduction explains memorizing, gray tiles, the shown target, and the deadline.")
 		if level == 3:
-			app.show_menu("pause")
-			app.open_settings("pause")
-			app.preferences.set_binding("sprint", KEY_V)
-			app.apply_preferences()
-			app.show_menu("pause")
-			app.resume_game()
-			controller.set_process(false)
-			await _frames(2)
-			_check(hud.get("_ready_rule").text.contains("Hold V") and hud.get("_ready_rule").text.contains("opposite row"), "The sprint introduction updates to the player's rebound sprint key.")
-		_key(KEY_SPACE)
-		await _frames(2)
-		_check(controller.phase == RoundController.Phase.READY and is_equal_approx(controller.seconds_remaining, controller.ready_seconds), "Level %d confirmation begins the complete original ready timer." % level)
-		_check(controller.get_board_replay_code() == code_before and app.player.spawn_point.is_equal_approx(spawn_before), "Level %d confirmation keeps the prepared layout and spawn." % level)
-		_check(not hud.start_prompt.visible and not hud.get("_ready_mode").visible and not hud.get("_ready_rule").visible, "Level %d has no second rule card after confirmation." % level)
-		_check(not controller.confirm_level_intro() and is_equal_approx(controller.seconds_remaining, controller.ready_seconds), "Level %d cannot confirm twice or consume extra time." % level)
-		controller._process(controller.ready_seconds)
-		_check(controller.phase == (RoundController.Phase.MOVE if level == 3 else RoundController.Phase.MEMORIZE), "Level %d resumes its original gameplay phase after preparation." % level)
-		if level == 3:
-			var timer := controller.seconds_remaining
-			controller._process(30.0)
-			_check(is_equal_approx(controller.seconds_remaining, timer) and is_zero_approx(controller.move_elapsed), "The sprint lesson still waits for movement before starting its deadline.")
+			await _test_sprint_entry()
 		else:
+			_check(controller.level == level and controller.round_in_level == 1 and controller.phase == RoundController.Phase.INTRO, "Level %d first round awaits a level introduction." % level)
+			_check(hud.intro.visible and hud.start_prompt.visible and hud.start_prompt.text == "Press Space to start", "Level %d displays the explicit Space confirmation prompt." % level)
+			_check(hud.get("_ready_heading").text.contains(str(level)) and not hud.get("_ready_mode").text.is_empty() and not hud.get("_ready_rule").text.is_empty(), "Level %d introduction names the level and explains its rule." % level)
+			_check(not hud.countdown.visible and not hud.target_row.visible and not hud.get("_sequence_row").visible, "Level %d introduction hides clocks and target answers." % level)
+			var code_before := controller.get_board_replay_code()
+			var position_before: Vector3 = app.player.global_position
+			var spawn_before: Vector3 = app.player.spawn_point
+			controller._process(60.0)
+			_check(controller.phase == RoundController.Phase.INTRO and app.player.global_position.is_equal_approx(position_before), "Level %d reading can continue indefinitely without consuming game time." % level)
+			if level == 1:
+				var rule: String = hud.get("_ready_rule").text.to_lower()
+				_check(rule.contains("memorize") and rule.contains("gray") and rule.contains("countdown ends") and rule.contains("shown on screen"), "The first introduction explains memorizing, gray tiles, the shown target, and the deadline.")
+			_key(KEY_SPACE)
+			await _frames(2)
+			_check(controller.phase == RoundController.Phase.READY and is_equal_approx(controller.seconds_remaining, controller.ready_seconds), "Level %d confirmation begins the complete original ready timer." % level)
+			_check(controller.get_board_replay_code() == code_before and app.player.spawn_point.is_equal_approx(spawn_before), "Level %d confirmation keeps the prepared layout and spawn." % level)
+			_check(not hud.start_prompt.visible and not hud.get("_ready_mode").visible and not hud.get("_ready_rule").visible, "Level %d has no second rule card after confirmation." % level)
+			_check(not controller.confirm_level_intro() and is_equal_approx(controller.seconds_remaining, controller.ready_seconds), "Level %d cannot confirm twice or consume extra time." % level)
+			controller._process(controller.ready_seconds)
+			_check(controller.phase == RoundController.Phase.MEMORIZE, "Level %d resumes its original gameplay phase after preparation." % level)
 			_check(is_equal_approx(controller.seconds_remaining, controller.memorize_seconds), "Level %d receives its full memorization period." % level)
-		if level in [1, 3, 8]:
+		if level in [1, 8]:
 			controller.lives = 3
 			controller._on_player_fell()
 			controller._process(controller.fall_retry_seconds)
@@ -114,10 +102,65 @@ func _test_campaign_introductions() -> void:
 			if round_index == 3 and level < RoundController.LAST_LEVEL:
 				_event(KEY_SPACE, true, true)
 				await _frames(1)
-				_check(controller.phase == RoundController.Phase.INTRO, "Holding Space from the previous level cannot accept the next introduction.")
+				_check(controller.phase == (RoundController.Phase.MOVE if level == 2 else RoundController.Phase.INTRO), "Holding Space preserves the next level entry behavior.")
 				_event(KEY_SPACE, false)
 				await _frames(1)
-				_check(controller.phase == RoundController.Phase.INTRO, "Releasing a held Space does not accept the next introduction.")
+				_check(controller.phase == (RoundController.Phase.MOVE if level == 2 else RoundController.Phase.INTRO), "Releasing Space preserves the next level entry behavior.")
+
+func _test_sprint_entry() -> void:
+	var controller := app.round_controller
+	var player := app.player
+	var hud := app.game.get_node("HUD")
+	_check(controller.level == 3 and controller.round_in_level == 1 and controller.sprint_tutorial and controller.phase == RoundController.Phase.MOVE, "The sprint lesson enters MOVE directly without introduction or preparation.")
+	_check(player.controls_enabled and player.is_physics_processing() and player.sprint_unlocked and controller.colors_visible, "Sprint entry immediately enables movement and shows the board.")
+	_check(not hud.intro.visible and not hud.start_prompt.visible and not hud.target_row.visible and not hud.get("_sequence_row").visible, "Sprint entry has no Space prompt, second teaching card or color target.")
+	_check(hud.phase_label.visible and hud.phase_label.text == "Hold Shift to sprint to the opposite row." and not hud.get("_instruction").visible and not hud.countdown.visible, "Idle sprint entry displays only the short Shift instruction in the central HUD.")
+	var time_limit := controller.seconds_remaining
+	await _frames(30)
+	controller._process(60.0)
+	_check(is_equal_approx(controller.seconds_remaining, time_limit) and is_zero_approx(controller.move_elapsed), "Idle sprint entry can wait indefinitely without using the deadline.")
+	Input.action_press("sprint")
+	await _frames(3)
+	controller._process(30.0)
+	Input.action_release("sprint")
+	_check(is_equal_approx(controller.seconds_remaining, time_limit) and not hud.countdown.visible, "Holding the sprint key without moving does not start or show the countdown.")
+	app.show_menu("pause")
+	app.open_settings("pause")
+	app.preferences.set_binding("sprint", KEY_V)
+	app.apply_preferences()
+	app.show_menu("pause")
+	app.resume_game()
+	controller.set_process(false)
+	await _frames(2)
+	_check(hud.phase_label.text == "Hold V to sprint to the opposite row." and not hud.countdown.visible, "Resuming an idle sprint lesson immediately updates its rebound sprint key.")
+	_key(KEY_SPACE)
+	await _frames(2)
+	_check(controller.phase == RoundController.Phase.MOVE and is_equal_approx(controller.seconds_remaining, time_limit) and not controller.confirm_level_intro(), "Space is unnecessary and cannot start the idle sprint clock.")
+	var before_move := player.global_position
+	controller.set_process(true)
+	Input.action_press("move_forward")
+	_event(KEY_V, true)
+	for frame in 12:
+		await physics_frame
+	Input.action_release("move_forward")
+	_event(KEY_V, false)
+	_check(player.global_position.distance_to(before_move) > 0.05 and controller.move_elapsed > 0.0 and controller.seconds_remaining < time_limit, "Actual forward movement starts the sprint deadline immediately.")
+	_check(hud.countdown.visible and not hud.target_row.visible and hud.phase_label.text.contains("Hold V"), "After movement, the short sprint instruction stays beside the live countdown.")
+	app.show_menu("pause")
+	var paused_remaining := controller.seconds_remaining
+	var paused_position := player.global_position
+	await _frames(30)
+	_check(is_equal_approx(controller.seconds_remaining, paused_remaining) and player.global_position.is_equal_approx(paused_position), "Pausing after sprint movement freezes both position and the live timer.")
+	app.resume_game()
+	controller.set_process(false)
+	controller._process(0.1)
+	_check(controller.seconds_remaining < paused_remaining and controller.phase == RoundController.Phase.MOVE and player.controls_enabled, "Resuming the sprint lesson continues its existing deadline and movement.")
+	var lives_before := controller.lives
+	controller._on_player_fell()
+	controller._process(controller.fall_retry_seconds)
+	_check(controller.phase == RoundController.Phase.MOVE and controller.round_in_level == 1 and controller.lives == lives_before - 1 and player.controls_enabled and player.is_physics_processing(), "A sprint failure retries directly into movement without Space or a preparation delay.")
+	controller._process(60.0)
+	_check(is_equal_approx(controller.seconds_remaining, time_limit) and is_zero_approx(controller.move_elapsed) and not hud.countdown.visible, "A sprint retry resets and holds the full deadline until new movement.")
 
 func _test_endless_and_replay() -> void:
 	var controller := app.round_controller

@@ -176,6 +176,9 @@ func start_round() -> void:
 	var spawn_tile := _arena.get_tile_body(Vector2i(center, spawn_row))
 	_player.spawn_point = spawn_tile.global_position + Vector3.UP * 0.12
 	_player.reset_to_spawn()
+	if sprint_tutorial:
+		_change_phase(Phase.MOVE)
+		return
 	var needs_intro := level <= LAST_LEVEL and round_in_level == 1 and not _introduced_levels.has(level)
 	_change_phase(Phase.INTRO if needs_intro else Phase.READY)
 
@@ -329,6 +332,8 @@ func _change_phase(next_phase: Phase) -> void:
 			_set_movement_allowed(true)
 			seconds_remaining = move_seconds
 			if sprint_tutorial:
+				_arena.set_colors_visible(true)
+				_player.set_physics_process(_player.mouse_captured)
 				seconds_remaining = _sprint_tutorial_time()
 				target_color_id = tile_color_ids[0]
 			elif mode_level == SEQUENCE_LEVEL:
@@ -500,5 +505,5 @@ func _on_capture_changed(captured: bool) -> void:
 	set_process(captured)
 	_player.set_physics_process(captured and not auto_retry_pending and phase not in [Phase.INTRO, Phase.GAME_OVER])
 	_set_movement_allowed(movement_allowed)
-	if phase == Phase.INTRO:
+	if phase == Phase.INTRO or sprint_tutorial:
 		_publish_state()

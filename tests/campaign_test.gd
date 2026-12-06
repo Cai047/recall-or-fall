@@ -274,11 +274,10 @@ func _check_ready_prompt() -> void:
 
 
 func _play_sprint_tutorial() -> void:
-	controller.confirm_level_intro()
 	var initial_lives := controller.lives
 	var initial_score := controller.score
 	for use_sprint: bool in [false, true]:
-		if not _check(controller.sprint_tutorial and controller.phase == RoundController.Phase.READY
+		if not _check(controller.sprint_tutorial and controller.phase == RoundController.Phase.MOVE
 				and controller.level == 3 and controller.round_in_level == 1 and arena.grid_size == 5,
 				"the sprint lesson starts and retries on a five-by-five board in level three, round one"):
 			return
@@ -292,13 +291,12 @@ func _play_sprint_tutorial() -> void:
 				correct_board = correct_board and ((color_id == far_color) == (row == 0)) and (
 					_surface_color(cell).is_equal_approx(arena.get_color(color_id)))
 		_check(correct_board, "only the far row has the target color and the mixed board is visible")
-		_check(player.sprint_unlocked and not controller.movement_allowed and not player.controls_enabled
-			and arena.get_tile_at_position(player.global_position) == spawn_cell, "the player starts locked at the opposite edge with sprint unlocked")
+		_check(player.sprint_unlocked and controller.movement_allowed and player.controls_enabled and player.is_physics_processing()
+			and arena.get_tile_at_position(player.global_position) == spawn_cell, "the player starts ready to move at the opposite edge with sprint unlocked")
 		for frame in 20:
 			await physics_frame
-		controller._process(controller.ready_seconds)
 		_check(controller.phase == RoundController.Phase.MOVE and controller.target_color_id == far_color
-			and controller.colors_visible and player.controls_enabled, "the visible far row becomes the target immediately after get-ready")
+			and controller.colors_visible and player.controls_enabled, "the visible far row is the target immediately on entry")
 		var time_limit := controller.seconds_remaining
 		controller._process(5.0)
 		_check(controller.seconds_remaining == time_limit and controller.move_elapsed == 0.0,
@@ -569,7 +567,7 @@ func _stand_on(cell: Vector2i) -> void:
 func _wait_for_fall_and_retry() -> void:
 	# Leave the game in control of gravity, the player fell signal, and the retry transition.
 	for frame in 220:
-		if controller.phase in [RoundController.Phase.READY, RoundController.Phase.GAME_OVER]:
+		if controller.phase in [RoundController.Phase.READY, RoundController.Phase.GAME_OVER] or (controller.sprint_tutorial and controller.phase == RoundController.Phase.MOVE and controller.result == null):
 			return
 		await physics_frame
 		controller._process(1.0 / 60.0)
