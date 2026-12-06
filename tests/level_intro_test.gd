@@ -190,20 +190,65 @@ func _test_sprint_entry() -> void:
 func _test_endless_and_replay() -> void:
 	var controller := app.round_controller
 	var hud := app.game.get_node("HUD")
-	_check(controller.level == RoundController.LAST_LEVEL + 1 and controller.phase == RoundController.Phase.READY and controller.endless_round == 1, "Completing the last campaign level enters endless preparation directly.")
+	var arena: SkyArena = app.game.get_node("Arena")
+	_check(controller.level == RoundController.LAST_LEVEL + 1 and controller.phase == RoundController.Phase.INTRO and controller.endless_round == 1, "Clearing Level 8 brings up the Endless introduction before round one.")
+	_check(hud.intro.visible and hud.start_prompt.visible and hud.start_prompt.text == "Press Space to draw"
+		and hud.get("_ready_mode").text == "Endless Mode" and hud.get("_ready_heading").text == "Campaign cleared"
+		and not hud.countdown.visible and not hud.target_row.visible, "Endless entry displays its own welcome and Space prompt with no live gameplay clues.")
+	_check(_board_matches_visibility(arena, PackedInt32Array()), "The Endless welcome hides scenery and all tile surfaces and disables the old board's collisions.")
+	var welcome: Label = hud.get("_ready_rule")
+	_check(welcome.visible and welcome.text.contains("Levels 4–8"), "The welcome explains which campaign rules can be drawn.")
+	for mode_name in ["Frozen Memory", "Delayed Recall", "Close Shades", "Color Sequence", "Ring Board"]:
+		_check(welcome.text.contains(mode_name), "The welcome names the eligible %s rule." % mode_name)
+	var position_before := app.player.global_position
+	var elapsed_before := app.elapsed
+	_key(KEY_ENTER)
+	_key(KEY_KP_ENTER)
+	_event(KEY_SPACE, true, true)
+	_event(KEY_SPACE, false)
+	Input.action_press("move_forward")
+	await _frames(12)
+	controller._process(600.0)
+	Input.action_release("move_forward")
+	_check(controller.phase == RoundController.Phase.INTRO and is_zero_approx(controller.seconds_remaining)
+		and is_equal_approx(app.elapsed, elapsed_before), "Reading the Endless card takes no game time; Enter, keypad Enter and held Space cannot confirm it.")
+	_check(not app.player.controls_enabled and not app.player.is_physics_processing()
+		and app.player.global_position.is_equal_approx(position_before) and not controller.colors_visible, "The player stays in place and the board hides its colors until confirmed.")
+	_check(controller.mode_level == 0 and controller.get_board_replay_code().is_empty() and not controller.confirm_level_intro(),
+		"The Endless card waits for the first draw and ignores the campaign's introduction confirmation.")
+	_key(KEY_ESCAPE)
+	await _frames(3)
+	_check(paused and app.page == "pause" and not app.player.mouse_captured and not controller.confirm_endless_intro(), "Esc pauses the Endless card and prevents a draw while mouse capture is released.")
+	_key(KEY_SPACE)
+	await _frames(2)
+	_check(not paused and app.player.mouse_captured and controller.phase == RoundController.Phase.INTRO and controller.mode_level == 0,
+		"Space on the Resume button restores the Endless card without drawing a mode.")
+	_check(_board_matches_visibility(arena, PackedInt32Array()), "The board stays invisible when the welcome resumes from pause.")
+	controller.set_process(false)
+	_key(KEY_SPACE)
+	_check(controller.phase == RoundController.Phase.READY and controller.mode_level >= RoundController.FROZEN_LEVEL
+		and controller.mode_level <= RoundController.LAST_LEVEL and not controller.get_board_replay_code().is_empty(),
+		"A fresh Space draws a playable board and mode for the first Endless rule preview.")
 	for round_index in range(1, 7):
 		_check(controller.phase == RoundController.Phase.READY and controller.endless_round == round_index and is_equal_approx(controller.seconds_remaining, controller.ready_seconds + RoundController.ENDLESS_HINT_EXTRA_SECONDS), "Endless round %d keeps its automatic four-second rule preview." % round_index)
+		_check(not controller.tile_color_ids.is_empty() and _board_matches_visibility(arena, controller.tile_color_ids),
+			"The draw restores scenery and every visible, solid tile in the selected layout, leaving its holes empty.")
 		_check(not hud.start_prompt.visible and hud.get("_ready_mode").visible and hud.get("_ready_rule").visible, "Every endless round displays its sampled rule without Space confirmation.")
-		_event(KEY_SPACE, true)
-		_event(KEY_SPACE, false)
-		_check(controller.phase == RoundController.Phase.READY and is_equal_approx(controller.seconds_remaining, controller.ready_seconds + RoundController.ENDLESS_HINT_EXTRA_SECONDS), "Space does not skip the endless preview.")
+		_key(KEY_SPACE)
+		_key(KEY_ENTER)
+		_check(controller.phase == RoundController.Phase.READY and is_equal_approx(controller.seconds_remaining, controller.ready_seconds + RoundController.ENDLESS_HINT_EXTRA_SECONDS), "Space and Enter cannot skip the timed Endless rule preview.")
 		controller._process(controller.seconds_remaining)
 		_check(controller.phase == RoundController.Phase.MEMORIZE, "Endless preparation advances automatically to memorization.")
+		if round_index == 1:
+			controller._on_player_fell()
+			controller._process(controller.fall_retry_seconds)
+			_check(controller.endless_round == 1 and controller.phase == RoundController.Phase.READY
+				and not hud.start_prompt.visible, "Retrying the first Endless round goes straight to the rule preview.")
 		controller._finish_round(RoundController.Result.Reason.CORRECT)
 		controller._process(controller.seconds_remaining)
 	app.new_game()
 	await _frames(2)
-	_check(app.round_controller.phase == RoundController.Phase.INTRO and app.round_controller.level == 1 and app.round_controller.lives == 3 and app.round_controller.score == 0, "Play again resets the campaign and shows the first introduction again.")
+	_check(app.round_controller.phase == RoundController.Phase.INTRO and app.round_controller.level == 1 and app.round_controller.lives == 3 and app.round_controller.score == 0, "Restart from Level 1 resets the campaign and shows the first introduction again.")
 	_key(KEY_SPACE)
 	await _frames(2)
 	controller = app.round_controller
@@ -214,11 +259,47 @@ func _test_endless_and_replay() -> void:
 	_check(app.page == "results" and controller.phase == RoundController.Phase.GAME_OVER, "Final-life defeat still opens the run summary.")
 	_key(KEY_SPACE)
 	await _frames(2)
-	_check(app.page == "play" and app.round_controller.phase == RoundController.Phase.INTRO and app.round_controller.lives == 3, "Space used on Play again cannot also dismiss the new run's introduction.")
+	_check(app.page == "play" and app.round_controller.phase == RoundController.Phase.INTRO and app.round_controller.lives == 3, "Space used on Restart from Level 1 cannot also dismiss the new run's introduction.")
+	controller = app.round_controller
+	controller.set_process(false)
+	controller.level = RoundController.LAST_LEVEL
+	controller.mode_level = controller.level
+	controller.round_in_level = RoundController.ROUNDS_PER_LEVEL
+	controller._configure_level()
+	controller.start_round()
+	controller._finish_round(RoundController.Result.Reason.CORRECT)
+	controller._process(controller.seconds_remaining)
+	_check(controller.phase == RoundController.Phase.INTRO and controller.endless_round == 1, "A fresh run gets its own one-time Endless introduction.")
+	_key(KEY_KP_ENTER)
+	_check(controller.phase == RoundController.Phase.INTRO, "Keypad Enter leaves the new run's first Endless draw pending.")
+	_key(KEY_SPACE)
+	_check(controller.phase == RoundController.Phase.READY and controller.endless_round == 1, "Space draws the first rule on a new run.")
 
 func _key(code: int) -> void:
 	_event(code, true)
 	_event(code, false)
+
+func _board_matches_visibility(arena: SkyArena, layout: PackedInt32Array) -> bool:
+	var scenery := arena.get_node("Scenery") as Node3D
+	if scenery.is_visible_in_tree() != (not layout.is_empty()):
+		return false
+	if not layout.is_empty() and layout.size() != arena.grid_size * arena.grid_size:
+		return false
+	for y in arena.grid_size:
+		for x in arena.grid_size:
+			var should_show := not layout.is_empty() and layout[y * arena.grid_size + x] >= 0
+			var tile := arena.get_tile_body(Vector2i(x, y))
+			if tile == null:
+				if should_show:
+					return false
+				continue
+			if (tile.collision_layer != 0) != should_show:
+				return false
+			for surface_name in ["Top", "Frame"]:
+				var surface := tile.get_node(surface_name) as MeshInstance3D
+				if surface.is_visible_in_tree() != should_show:
+					return false
+	return true
 
 func _event(code: int, pressed: bool, echo := false) -> void:
 	var event := InputEventKey.new()

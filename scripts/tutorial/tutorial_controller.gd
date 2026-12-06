@@ -65,7 +65,6 @@ func _ready() -> void:
 
 	player.reset_managed_externally = true
 
-	player.reset_requested.connect(retry_step)
 	player.fell.connect(_on_player_fell)
 
 	player.mouse_capture_changed.connect(
@@ -298,14 +297,14 @@ func _on_capture_changed(captured: bool) -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if ui_managed and get_tree().paused:
+	if get_tree().paused:
 		return
 	if not event is InputEventKey:
 		return
 
 	if not event.pressed or event.echo:
 		return
-	if ui_managed and event.is_action_pressed("reset_player"):
+	if player.mouse_captured and event.is_action_pressed("retry_tutorial_step"):
 		get_viewport().set_input_as_handled()
 		retry_step()
 		return
@@ -406,5 +405,4 @@ func _movement_keys() -> String:
 	return "%s %s %s %s" % [_key_name("move_forward"), _key_name("move_left"), _key_name("move_backward"), _key_name("move_right")]
 
 func refresh_controls() -> void:
-	_hud.refresh_controls()
 	_refresh_hud()

@@ -245,7 +245,9 @@ func _test_audio(scene: Node, round_node: RoundController, player: RecallPlayer,
 	round_node.set_process(false)
 	round_node._process(round_node.ready_seconds)
 	round_node._process(round_node.memorize_seconds)
-	round_node._process(0.0)
+	_check(round_node.phase == RoundController.Phase.WAIT and is_equal_approx(round_node.seconds_remaining, 2.0)
+		and effects.stream != audio._bank.move, "The move cue waits through the ordinary two-second delay.")
+	round_node._process(2.0)
 	_check(round_node.phase == RoundController.Phase.MOVE and effects.stream == audio._bank.move,
 		"Entering MOVE plays the start cue.")
 	round_node._process(2.0)

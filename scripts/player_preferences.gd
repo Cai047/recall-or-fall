@@ -4,13 +4,13 @@ const SAVE_PATH := "user://player_settings.cfg"
 const DEFAULT_KEYS := {
 	"move_forward": KEY_W, "move_backward": KEY_S,
 	"move_left": KEY_A, "move_right": KEY_D,
-	"sprint": KEY_SHIFT, "reset_player": KEY_R,
+	"sprint": KEY_SHIFT,
 }
 const ARROW_KEYS := {
 	"move_forward": KEY_UP, "move_backward": KEY_DOWN,
 	"move_left": KEY_LEFT, "move_right": KEY_RIGHT,
 }
-const RESERVED_KEYS := [KEY_SPACE, KEY_ESCAPE, KEY_ENTER, KEY_KP_ENTER, KEY_TAB, KEY_F1, KEY_F2, KEY_F3]
+const RESERVED_KEYS := [KEY_R, KEY_SPACE, KEY_ESCAPE, KEY_ENTER, KEY_KP_ENTER, KEY_TAB, KEY_F1, KEY_F2, KEY_F3]
 
 var sensitivity := 0.0025
 var music_volume := 0.25
@@ -39,7 +39,7 @@ func load_data(path: String = SAVE_PATH) -> bool:
 	for action in DEFAULT_KEYS:
 		saved_bindings[action] = config.get_value("controls", action, DEFAULT_KEYS[action])
 	for action in DEFAULT_KEYS:
-		if saved_bindings[action] is int and saved_bindings[action] == KEY_SPACE:
+		if saved_bindings[action] is int and saved_bindings[action] in [KEY_SPACE, KEY_R]:
 			for candidate in [DEFAULT_KEYS[action], KEY_J, KEY_K, KEY_L, KEY_H, KEY_G, KEY_F]:
 				if not saved_bindings.values().has(candidate):
 					saved_bindings[action] = candidate

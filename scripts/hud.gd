@@ -9,6 +9,11 @@ const ACCENT := Color("f5d28c")
 const CHECKED := Color("adf0cf")
 const WAIT_COLOR := Color("b9d9ff")
 const FAILURE := Color("ffd0bb")
+const ENDLESS_WELCOME := (
+	"Each round draws a random rule from Levels 4–8.\n"
+	+ "Frozen Memory · Delayed Recall · Close Shades · Color Sequence · Ring Board\n\n"
+	+ "Stand on the target at time-up to score. Your score and lives carry over. Losing your last life ends the run."
+)
 
 class LifeIcon:
 	extends Control
@@ -270,6 +275,7 @@ func update_round(controller: Controller, color: Color, color_name: String) -> v
 	_update_score_and_lives(controller)
 	var ready := controller.phase == Controller.Phase.READY
 	var introduction := controller.phase == Controller.Phase.INTRO
+	progress.visible = not (endless and introduction)
 	var round_key := "%d:%d:%d:%d" % [controller.level, controller.round_in_level, controller.mode_level, controller.last_layout_seed]
 	var phase_changed := controller.phase != _previous_phase
 	if ready and (phase_changed or round_key != _previous_round):
@@ -311,11 +317,18 @@ func update_round(controller: Controller, color: Color, color_name: String) -> v
 		_show_sequence(controller)
 	match controller.phase:
 		Controller.Phase.INTRO:
-			_ready_heading.text = "Level %d" % controller.level
-			if controller.just_reached_checkpoint:
-				_ready_heading.text += " · Checkpoint saved"
-			_ready_mode.text = _level_name(controller.level)
-			_ready_rule.text = _intro_rule(controller)
+			if endless:
+				_ready_heading.text = "Campaign cleared"
+				_ready_mode.text = "Endless Mode"
+				_ready_rule.text = ENDLESS_WELCOME
+				start_prompt.text = "Press Space to draw"
+			else:
+				_ready_heading.text = "Level %d" % controller.level
+				if controller.just_reached_checkpoint:
+					_ready_heading.text += " · Checkpoint saved"
+				_ready_mode.text = _level_name(controller.level)
+				_ready_rule.text = _intro_rule(controller)
+				start_prompt.text = "Press Space to start"
 		Controller.Phase.READY:
 			var stage := "Endless Mode · Round %d" % controller.endless_round if _endless_intro else progress.text
 			if controller.just_reached_checkpoint:
@@ -326,8 +339,6 @@ func update_round(controller: Controller, color: Color, color_name: String) -> v
 		Controller.Phase.MEMORIZE:
 			phase_label.text = "Memorize"
 			_instruction.text = _memory_hint(controller)
-		Controller.Phase.HIDE:
-			phase_label.text = "Colors hidden"
 		Controller.Phase.SHIFT:
 			var unit := "tile" if controller.physical_ring_shift else "color slot"
 			phase_label.text = "%d %s%s" % [controller.ring_shift_slots, unit, "" if controller.ring_shift_slots == 1 else "s"]
@@ -424,36 +435,40 @@ func _level_name(level: int) -> String:
 
 
 func _intro_rule(controller: Controller) -> String:
+	var wait := int(controller.wait_seconds)
 	match controller.level:
 		1:
-			return "Memorize the tile colors. After the board turns gray, stand on the color shown on screen when the countdown ends."
+			return "Memorize the colors. When the tiles turn gray, wait %d seconds. Stand on the color shown on screen when the move countdown ends." % wait
 		2:
-			return "The board is now 4 × 4. You have 2 seconds to memorize and 3 seconds to reach the target."
+			return "Memorize the 4 × 4 board in 2 seconds. After a %d-second wait, you have 3 seconds to reach the target." % wait
 		Controller.SPRINT_UNLOCK_LEVEL:
-			return "You have 3 seconds to memorize four colors, then 3 seconds to reach the target."
+			return "Memorize four colors in 3 seconds. Wait %d seconds, then move to the target in 3 seconds." % wait
 		Controller.FROZEN_LEVEL:
-			return "During memorization you can look around, but cannot move. Movement unlocks when the tiles turn gray."
+			return "Look around from where you stand for 3 seconds. Stay still through the %d-second wait, then move to the target in 3 seconds." % wait
 		Controller.WAIT_LEVEL:
-			return "After memorization, wait 3 seconds with the target hidden. The target and movement timer appear after the wait."
+			return "Keep the colors in mind through a %d-second wait on the gray board. When the target appears, you have 3 seconds to reach it." % wait
 		Controller.WARM_LEVEL:
-			return "The four colors are now similar warm shades. Match the exact color shown on screen."
+			return "Memorize the four warm shades. After the %d-second wait, match the exact shade shown." % wait
 		Controller.SEQUENCE_LEVEL:
-			return "Find 2 or 3 colors in order. Stand on each target when its own 3-second countdown ends."
+			return "After one %d-second wait, find 2 or 3 colors in order. Stand on each when its 3-second timer ends. The next timer starts immediately." % wait
 		Controller.RING_LEVEL:
 			return _ring_hint(controller)
 	return "Memorize the colors, then find the target."
 
 
 func _ring_hint(controller: Controller) -> String:
+	var rule: String
 	if controller.physical_ring_shift:
-		return "Colors shift clockwise by 1–4 tiles. Count every tile, including white. White is never the target."
-	if controller.variable_ring_shift:
-		return "Colors shift clockwise by 1–4 color slots. Skip the white tiles."
-	if controller.shifting_ring:
-		return "Each color shifts clockwise past one white tile."
-	if controller.ring_decoy_id >= 0:
-		return "Stay on the outer ring. White is never the target."
-	return "The center is empty. Follow the outer ring to reach the target color."
+		rule = "Follow the shift 1–4 tiles clockwise. Count white tiles too. White is never the target."
+	elif controller.variable_ring_shift:
+		rule = "Colors shift clockwise by 1–4 color slots. Skip the white tiles."
+	elif controller.shifting_ring:
+		rule = "Each color shifts clockwise past one white tile."
+	elif controller.ring_decoy_id >= 0:
+		rule = "Stay on the outer ring. White is never the target."
+	else:
+		rule = "The center is empty. Follow the outer ring."
+	return rule + " Wait %d seconds, then find the target." % int(controller.wait_seconds)
 
 
 func _endless_hint(controller: Controller) -> String:
@@ -462,11 +477,11 @@ func _endless_hint(controller: Controller) -> String:
 		Controller.RING_LEVEL:
 			return _ring_hint(controller)
 		Controller.FROZEN_LEVEL:
-			hint = "You can look around while memorizing. Move after the tiles turn gray."
+			hint = "Look around from where you stand. Move when the %d-second wait ends." % int(controller.wait_seconds)
 		Controller.WAIT_LEVEL:
-			hint = "Memorize, wait 3 seconds, then find your target."
+			hint = "Memorize, wait %d seconds, then find your target." % int(controller.wait_seconds)
 		Controller.WARM_LEVEL:
-			hint = "Look closely at four similar shades. Match the exact color."
+			hint = "Memorize four similar shades. After the wait, match the exact color."
 		Controller.SEQUENCE_LEVEL:
 			hint = "Find 2 or 3 colors in order."
 	if controller.ring_only:
@@ -476,14 +491,14 @@ func _endless_hint(controller: Controller) -> String:
 
 func _memory_hint(controller: Controller) -> String:
 	if controller.mode_level == Controller.FROZEN_LEVEL:
-		return "You can look around. Move after the tiles turn gray."
-	if controller.mode_level == Controller.WAIT_LEVEL:
-		return "Your target appears after the wait."
+		return "Look around from here. Move when the wait ends."
 	if controller.mode_level == Controller.SEQUENCE_LEVEL:
-		return ""
+		return "Your targets appear together after the wait."
+	if controller.shifting_ring:
+		return "Watch for the clockwise shift. The target appears after the wait."
 	if controller.ring_only:
-		return "Center is empty; follow the outer ring."
-	return "Remember where each color is."
+		return "Remember the colors around the outer ring."
+	return "Remember each color through the %d-second wait." % int(controller.wait_seconds)
 
 
 func _show_sequence(controller: Controller) -> void:
@@ -526,7 +541,7 @@ func _sprint_key() -> String:
 
 
 func _fit_card() -> void:
-	_card.size.y = 0.0
+	_card.size = Vector2(_card.custom_minimum_size.x, 0.0)
 
 
 func _layout() -> void:
@@ -537,6 +552,7 @@ func _layout() -> void:
 	_card.size = Vector2(card_width, 0)
 	_ready_overlay.get_child(0).custom_minimum_size.x = card_width - 40.0
 	_wait_overlay.get_child(0).custom_minimum_size.x = card_width - 40.0
+	_ready_rule.add_theme_font_size_override("font_size", 17 if width < 480.0 else 21)
 	var compact := width < 760.0
 	progress.add_theme_font_size_override("font_size", 17 if compact else 21)
 	score_label.add_theme_font_size_override("font_size", 18 if compact else 22)

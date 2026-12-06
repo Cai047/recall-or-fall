@@ -8,6 +8,7 @@ const POINTS := [30, 30, 40]
 var controller: RoundController
 var stats: Label
 var ready_overlay: CenterContainer
+var start_prompt: Label
 var ready_heading: Label
 var ready_mode: Label
 var ready_rule: Label
@@ -40,6 +41,7 @@ func _run() -> void:
 	current_scene = game
 	stats = game.get_node("HUD").get("_stats")
 	ready_overlay = game.get_node("HUD").get("_ready_overlay")
+	start_prompt = game.get_node("HUD").get("start_prompt")
 	ready_heading = game.get_node("HUD").get("_ready_heading")
 	ready_mode = game.get_node("HUD").get("_ready_mode")
 	ready_rule = game.get_node("HUD").get("_ready_rule")
@@ -62,10 +64,16 @@ func _run() -> void:
 		if level == RoundController.SPRINT_UNLOCK_LEVEL:
 			await _play_sprint_tutorial()
 		for round_number in range(1, 4):
+			if level == RoundController.LAST_LEVEL + 1 and round_number == 1:
+				_check(controller.score == expected_score and expected_score == 800, "the campaign score carries into the endless overview")
+				_confirm_endless_overview()
 			var mode := controller.mode_level
 			_check(mode == level if level <= 8 else mode in range(4, 9), "mode for level %d" % level)
 			_check(controller.level == level and controller.round_in_level == round_number,
 				"level %d, round %d" % [level, round_number])
+			if round_number == 1 and level <= RoundController.LAST_LEVEL:
+				_check(controller.phase == RoundController.Phase.INTRO and start_prompt.is_visible_in_tree(),
+					"entering campaign level %d shows its introduction, even after revisiting it from a checkpoint" % level)
 			if level in [4, 7] and round_number == 1:
 				_check(controller.checkpoint_level == level and controller.checkpoint_score == expected_score,
 					"entering level %d saves its first round and the incoming score" % level)
@@ -122,6 +130,11 @@ func _run() -> void:
 	replay_key.physical_keycode = KEY_R
 	replay_key.pressed = true
 	root.push_input(replay_key)
+	replay_key.pressed = false
+	root.push_input(replay_key)
+	_check(controller.phase == RoundController.Phase.GAME_OVER and controller.lives == 0 and controller.score == 900,
+		"R leaves the completed run at game over with its final score")
+	controller.restart_round()
 	_check(controller.phase == RoundController.Phase.INTRO and controller.level == 1 and controller.round_in_level == 1
 		and controller.lives == 3 and controller.score == 0, "replay starts a fresh campaign with its introduction")
 	_check(controller.checkpoint_level == 0 and controller.checkpoint_score == 0, "a new run forgets the previous checkpoints")
@@ -138,12 +151,12 @@ func _run() -> void:
 		and controller.lives == 2 and controller.score == 0, "a missed delayed target retries the same round")
 	controller._process(controller.ready_seconds)
 	controller._process(controller.memorize_seconds)
-	_check_wait(3)
+	_check_wait(4)
 	controller._process(0.5)
 	player.set_mouse_captured(false)
 	for frame in 5:
 		await process_frame
-	_check(not controller.is_processing() and controller.seconds_remaining == 2.5, "releasing the mouse pauses WAIT")
+	_check(not controller.is_processing() and controller.seconds_remaining == 3.5, "releasing the mouse pauses WAIT")
 	player.set_mouse_captured(true)
 	_check(controller.is_processing() and not player.controls_enabled, "resuming WAIT keeps the player still")
 	controller.set_process(false)
@@ -167,6 +180,7 @@ func _run() -> void:
 	_check_ring_replays()
 	await _check_variable_ring_outcomes()
 	await _check_ring_landings()
+	_check_first_endless_replays()
 	await _check_endless_draws()
 	controller.ready_seconds = 1.5
 	controller.start_round()
@@ -190,14 +204,16 @@ func _spend_remaining_lives() -> void:
 
 func _check_checkpoint_rollback(saved_score: int) -> void:
 	var saved_level := controller.level
-	controller.confirm_level_intro()
 	for attempt in 2:
+		_check(controller.confirm_level_intro(), "the introduction for level %d accepts confirmation" % saved_level)
 		_check(not controller.can_continue_from_checkpoint(), "an active round cannot refill lives by loading")
 		if attempt == 1:
 			controller._on_player_fell()
 			controller._process(controller.fall_retry_seconds)
 			_check(controller.round_in_level == 1 and controller.checkpoint_score == saved_score and controller.lives == 2,
 				"retrying the checkpoint's first round keeps its snapshot and costs a life")
+			_check(controller.phase == RoundController.Phase.READY and controller.seconds_remaining == controller.ready_seconds
+				and not start_prompt.is_visible_in_tree(), "a normal first-round retry after confirmation goes directly to Get Ready")
 		controller._finish_round(RoundController.Result.Reason.CORRECT)
 		controller._process(controller.seconds_remaining)
 		_check(controller.round_in_level == 2 and controller.score == saved_score + 30,
@@ -215,8 +231,13 @@ func _check_checkpoint_rollback(saved_score: int) -> void:
 		if not _check(controller.continue_from_checkpoint(), "checkpoint continue succeeds"):
 			return
 		_check(controller.level == saved_level and controller.mode_level == saved_level and controller.round_in_level == 1
-			and controller.phase == RoundController.Phase.READY and controller.lives == 3 and controller.score == saved_score,
-			"continuing restores the saved campaign level, mode, score and three lives")
+			and controller.phase == RoundController.Phase.INTRO and controller.lives == 3 and controller.score == saved_score,
+			"continuing restores level %d and its introduction, score and three lives" % saved_level)
+		if controller.phase == RoundController.Phase.INTRO:
+			controller._process(10.0)
+		_check(controller.phase == RoundController.Phase.INTRO and start_prompt.is_visible_in_tree()
+			and ready_heading.text == "Level %d" % saved_level and not player.controls_enabled,
+			"the restored introduction waits for Space and does not announce saving the checkpoint again")
 		_check(controller.result == null and not controller.auto_retry_pending and not controller.continue_from_checkpoint(),
 			"the new board clears the previous result and cannot consume a second continue click")
 
@@ -290,9 +311,9 @@ func _check_ring_replays() -> void:
 			_check(controller.ring_shift_slots == 0, "a legacy stationary board has zero shift distance")
 			controller._process(controller.seconds_remaining)
 			controller._process(controller.seconds_remaining)
-			_check(controller.phase == RoundController.Phase.HIDE, "legacy ring hides without a shift in " + version)
-			controller._process(0.0)
-			_check(controller.phase == RoundController.Phase.MOVE and controller.tile_color_ids == original,
+			_finish_wait(2)
+			_check(controller.phase == RoundController.Phase.MOVE and controller.seconds_remaining == controller.move_seconds
+				and controller.tile_color_ids == original,
 				"legacy ring targets keep their positions in " + version)
 
 
@@ -407,8 +428,9 @@ func _check_ring_landing(description: String, position: Vector3, grounded: bool,
 	controller.start_round()
 	controller._process(controller.seconds_remaining)
 	controller._process(controller.seconds_remaining)
-	seed(2 if version == "v9" else 0) # Draw Red naturally in this replay at the default spawn.
 	controller._process(controller.seconds_remaining)
+	seed(2 if version == "v9" else 0) # Draw Red naturally in this replay at the default spawn.
+	_finish_wait(2)
 	if not _check(controller.target_color_id == 0, "Red prompt for the landing regression"):
 		return
 	controller._process(controller.seconds_remaining - 0.2)
@@ -451,6 +473,20 @@ func _check_failure_fallback() -> void:
 		"normal runs cannot skip levels through the debug shortcut")
 
 
+func _check_first_endless_replays() -> void:
+	for code in ["v5-4-4-402-9-1-7-3-0", "v6-5-4-317-9-1-8-0-1"]:
+		var replay: RoundController.BoardReplay = RoundController.BoardReplay.parse(code, arena.get_color_ids().size())
+		controller._initial_replay = replay
+		controller.level = replay.level
+		controller.round_in_level = replay.round_in_level
+		controller.mode_level = RoundController.AWAITING_ENDLESS_DRAW
+		controller.start_round()
+		_confirm_endless_overview()
+		_check(controller.get_board_replay_code() == code and controller.mode_level == replay.mode_level
+			and controller.sequence_length == replay.sequence_length and controller.tile_color_ids.size() == replay.side * replay.side,
+			"the overview preserves the saved first board, seed, mode and sequence length for " + code)
+
+
 func _check_endless_draws() -> void:
 	seed(1924)
 	controller.level = 8
@@ -466,6 +502,9 @@ func _check_endless_draws() -> void:
 		controller.result = RoundController.Result.new()
 		controller.result.reason = RoundController.Result.Reason.CORRECT
 		controller.restart_round()
+		if number == 1:
+			_confirm_endless_overview()
+		_check(controller.phase == RoundController.Phase.READY, "later endless draws go straight to Get Ready")
 		var position := (number - 1) % 3 + 1
 		var mode := controller.mode_level
 		_check(controller.endless_round == number and controller.round_in_level == position
@@ -480,6 +519,16 @@ func _check_endless_draws() -> void:
 		var mode_key := Vector2i(position, mode)
 		var first_mode := not seen_modes_by_position.has(mode_key)
 		seen_modes_by_position[mode_key] = true
+		if number == 1:
+			controller.lives = 3
+			var drawn_length := controller.sequence_length
+			var original_score := controller.score
+			controller._on_player_fell()
+			controller._process(controller.fall_retry_seconds)
+			_check(controller.phase == RoundController.Phase.READY and controller.endless_round == 1
+				and controller.mode_level == mode and controller.sequence_length == drawn_length
+				and controller.lives == 2 and controller.score == original_score,
+				"retrying endless round one keeps the drawn rule and skips the overview")
 		if mode == 7:
 			var count := controller.sequence_length
 			var length_key := Vector2i(position, count)
@@ -498,16 +547,37 @@ func _check_endless_draws() -> void:
 					_enter_move(mode, false)
 					retried_lengths[count] = true
 		elif first_mode:
-			if mode == RoundController.RING_LEVEL:
-				_enter_move(mode, false)
-			else:
-				_check_ready_prompt()
+			_enter_move(mode, false)
 		if seen_modes_by_position.size() == 15 and seen_lengths_by_position.size() == 6 and changes_by_position.size() == 3 and repeated:
 			break
 	_check(seen_modes_by_position.size() == 15 and changes_by_position.size() == 3 and repeated,
 		"every round position can draw any mode, switch modes, or repeat a mode")
 	_check(seen_lengths_by_position.size() == 6 and retried_lengths.size() == 2,
 		"two- and three-target routes both appear at every scoring position")
+
+
+func _confirm_endless_overview() -> void:
+	var score := controller.score
+	var lives := controller.lives
+	_check(controller.phase == RoundController.Phase.INTRO and controller.endless_round == 1
+		and controller.mode_level == RoundController.AWAITING_ENDLESS_DRAW and not player.controls_enabled,
+		"clearing the campaign opens the endless overview before the first rule is drawn")
+	_check(ready_heading.text == "Campaign cleared" and ready_mode.text == "Endless Mode"
+		and start_prompt.is_visible_in_tree() and start_prompt.text == "Press Space to draw",
+		"the overview explains the transition and asks for Space")
+	_check(not controller.confirm_level_intro(), "the normal campaign confirmation cannot dismiss the endless overview")
+	controller._process(30.0)
+	_check(controller.phase == RoundController.Phase.INTRO and controller.seconds_remaining == 0.0 and controller.mode_level == RoundController.AWAITING_ENDLESS_DRAW,
+		"the overview waits indefinitely for confirmation")
+	_check_sequence_hidden()
+	_check(controller.confirm_endless_intro(), "confirming the overview selects the first endless rule")
+	var mode := controller.mode_level
+	var length := controller.sequence_length
+	_check(controller.phase == RoundController.Phase.READY and controller.seconds_remaining == 4.0
+		and mode in range(4, 9) and controller.score == score and controller.lives == lives,
+		"the first rule starts with a full reading period and keeps the score and lives")
+	_check(not controller.confirm_endless_intro() and controller.mode_level == mode and controller.sequence_length == length,
+		"a second confirmation cannot reroll the first draw")
 
 
 func _check_ready_prompt() -> void:
@@ -641,23 +711,12 @@ func _enter_move(mode: int, try_new_start := true) -> void:
 		_check_ring_shift()
 	else:
 		controller._process(timers.x)
-	if mode == 5:
-		for displayed in [3, 2, 1]:
-			_check_wait(displayed)
-			if displayed > 1:
-				controller._process(1.0)
-		controller._process(0.99)
-		_check_wait(1)
-		controller._process(controller.seconds_remaining)
-	elif mode != RoundController.RING_LEVEL:
-		_check(controller.phase == RoundController.Phase.HIDE, "a hidden-board frame precedes the target prompt")
-		_check_sequence_hidden()
-		controller._process(0.0)
+		_finish_wait(4 if mode == RoundController.WAIT_LEVEL else 2)
 	_check(controller.phase == RoundController.Phase.MOVE and controller.seconds_remaining == timers.y
 		and controller.movement_allowed and player.controls_enabled, "movement starts with the configured time")
-	if mode == 5:
-		_check(not wait_overlay.is_visible_in_tree() and target_row.is_visible_in_tree() and controller.target_color_id >= 0,
-			"the single target replaces the countdown when WAIT expires")
+	_check(not wait_overlay.is_visible_in_tree(), "the wait overlay is dismissed when movement begins")
+	if mode != RoundController.SEQUENCE_LEVEL:
+		_check(target_row.is_visible_in_tree() and controller.target_color_id >= 0, "the single target appears when WAIT expires")
 	_check(_surface_color(Vector2i.ZERO).is_equal_approx(arena.HIDDEN_COLOR), "movement starts on a gray board")
 	if not expected_after_move.is_empty():
 		_check(controller.target_sequence == expected_after_move, "the sequence starts where memory ended")
@@ -711,8 +770,9 @@ func _check_ring_shift() -> void:
 			correct = false
 	_check(correct and player.global_position.is_equal_approx(start),
 		"each color leaves its former tile and moves %d slots clockwise without moving the floor or player" % slots)
+	_finish_wait(2)
 	_check(target_row.is_visible_in_tree() and arena.get_active_color_ids().has(controller.target_color_id)
-		and controller.target_color_id != SkyArena.WHITE_TILE_ID, "the shift ends with a visible, nonwhite target")
+		and controller.target_color_id != SkyArena.WHITE_TILE_ID, "the nonwhite ring target appears after the post-shift wait")
 	if slots == 4:
 		var current := cells.find(arena.get_tile_at_position(player.global_position))
 		var reachable := false
@@ -722,11 +782,24 @@ func _check_ring_shift() -> void:
 		_check(current >= 0 and reachable, "the four-slot shift offers a target within four perimeter tiles of the player's position")
 
 
+func _finish_wait(duration: int) -> void:
+	_check(controller.seconds_remaining == duration, "WAIT starts with a fresh %d-second clock" % duration)
+	for displayed in range(duration, 0, -1):
+		_check_wait(displayed)
+		if displayed > 1:
+			controller._process(1.0)
+	controller._process(0.99)
+	_check_wait(1)
+	controller._process(controller.seconds_remaining)
+	_check(controller.phase == RoundController.Phase.MOVE and controller.seconds_remaining == controller.move_seconds
+		and controller.move_elapsed == 0.0, "WAIT expires before any movement time is spent")
+
+
 func _check_wait(displayed: int) -> void:
 	_check(wait_overlay.is_visible_in_tree() and wait_countdown.text.split(" ", false) == PackedStringArray(["WAIT", str(displayed)]),
 		"the center overlay shows WAIT and the current second")
 	_check(controller.phase == RoundController.Phase.WAIT and ceili(controller.seconds_remaining) == displayed
-		and not controller.movement_allowed and not player.controls_enabled and _full_gray_board(),
+		and not controller.movement_allowed and not player.controls_enabled and controller.move_elapsed == 0.0 and _full_gray_board(),
 		"WAIT keeps the entire board gray and solid and the player still at %d" % displayed)
 	_check_sequence_hidden()
 

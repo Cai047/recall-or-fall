@@ -16,7 +16,9 @@ const LAST_LEVEL := RING_LEVEL
 const FAILURE_FALL_TIMEOUT := 2.5
 const DEFAULT_FALL_RETRY_SECONDS := 0.75
 const ENDLESS_HINT_EXTRA_SECONDS := 2.0
-const WAIT_SECONDS := 3.0
+const AWAITING_ENDLESS_DRAW := 0
+const STANDARD_WAIT_SECONDS := 2.0
+const DELAYED_RECALL_WAIT_SECONDS := 4.0
 const RING_SHIFT_SECONDS := 1.6
 const RING_LANDING_HOLD := 0.25
 const EXTRA_SLOT_SECONDS := 0.42
@@ -47,7 +49,7 @@ class Result:
 			return memorize_elapsed + move_elapsed
 
 
-enum Phase { READY, MEMORIZE, HIDE, MOVE, CHECK, RESULT, GAME_OVER, WAIT, INTRO, SHIFT }
+enum Phase { READY, MEMORIZE, MOVE = 3, CHECK, RESULT, GAME_OVER, WAIT, INTRO, SHIFT }
 
 signal state_changed
 signal sequence_step_completed
@@ -70,6 +72,9 @@ var phase: Phase = Phase.READY
 var level := 1
 var round_in_level := 1
 var mode_level := 1
+var wait_seconds: float:
+	get:
+		return DELAYED_RECALL_WAIT_SECONDS if mode_level == WAIT_LEVEL else STANDARD_WAIT_SECONDS
 var endless_round: int:
 	get:
 		return maxi(0, (level - LAST_LEVEL - 1) * ROUNDS_PER_LEVEL + round_in_level)
@@ -148,7 +153,6 @@ func initialize(arena: SkyArena, player: RecallPlayer, hud: CanvasLayer) -> void
 		set_process(false)
 		return
 	_player.reset_managed_externally = true
-	_player.reset_requested.connect(_on_reset_requested)
 	_player.next_round_requested.connect(next_round)
 	_player.fell.connect(_on_player_fell)
 	_player.mouse_capture_changed.connect(_on_capture_changed)
@@ -159,7 +163,10 @@ func initialize(arena: SkyArena, player: RecallPlayer, hud: CanvasLayer) -> void
 		round_in_level = _initial_replay.round_in_level
 		sprint_tutorial = _initial_replay.sprint_tutorial
 		_endless_sequence_length = _initial_replay.sequence_length
-	_configure_level()
+	if endless_round == 1:
+		mode_level = AWAITING_ENDLESS_DRAW
+	else:
+		_configure_level()
 	_on_capture_changed(_player.mouse_captured)
 	start_round()
 
@@ -198,6 +205,12 @@ func start_round() -> void:
 	if just_reached_checkpoint:
 		checkpoint_level = level
 		checkpoint_score = score
+	if mode_level == AWAITING_ENDLESS_DRAW:
+		# Finish the transition fade while the player reads the introduction.
+		_arena.hide_for_endless_intro()
+		_player.reset_to_spawn()
+		_change_phase(Phase.INTRO)
+		return
 	_generate_layout()
 	var center := floori(grid_size * 0.5)
 	_arena.apply_layout(grid_size, tile_color_ids, ring_decoy_id)
@@ -215,17 +228,25 @@ func start_round() -> void:
 
 
 func confirm_level_intro() -> bool:
-	if phase != Phase.INTRO or not _player.mouse_captured or get_tree().paused:
+	if level > LAST_LEVEL or phase != Phase.INTRO or not _player.mouse_captured or get_tree().paused:
 		return false
 	_introduced_levels[level] = true
 	_change_phase(Phase.READY)
 	return true
 
 
+func confirm_endless_intro() -> bool:
+	if mode_level != AWAITING_ENDLESS_DRAW or phase != Phase.INTRO or not _player.mouse_captured or get_tree().paused:
+		return false
+	_select_endless_rule()
+	start_round()
+	return true
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		var key: int = event.physical_keycode if event.physical_keycode != 0 else event.keycode
-		if key == KEY_SPACE and confirm_level_intro():
+		if key == KEY_SPACE and (confirm_level_intro() or confirm_endless_intro()):
 			get_viewport().set_input_as_handled()
 
 
@@ -242,6 +263,8 @@ func continue_from_checkpoint() -> bool:
 	sprint_tutorial = false
 	lives = STARTING_LIVES
 	score = checkpoint_score
+	for replay_level in range(checkpoint_level, LAST_LEVEL + 1):
+		_introduced_levels.erase(replay_level)
 	_configure_level()
 	start_round()
 	return true
@@ -267,6 +290,8 @@ func restart_round() -> void:
 
 
 func next_round() -> void:
+	if mode_level == AWAITING_ENDLESS_DRAW:
+		return
 	if "--debug-gameplay" not in OS.get_cmdline_user_args() or not rounds_enabled or lives <= 0 or phase == Phase.GAME_OVER:
 		return
 	_advance_round()
@@ -287,20 +312,23 @@ func _advance_round() -> void:
 		level += 1
 		round_in_level = 1
 		sprint_tutorial = level == SPRINT_UNLOCK_LEVEL
-	if level > LAST_LEVEL:
-		mode_level = randi_range(FROZEN_LEVEL, LAST_LEVEL)
-		_endless_sequence_length = randi_range(2, 3) if mode_level == SEQUENCE_LEVEL else 0
-		_configure_level()
+	if endless_round == 1:
+		mode_level = AWAITING_ENDLESS_DRAW
+	elif level > LAST_LEVEL:
+		_select_endless_rule()
 	elif round_in_level == 1:
 		mode_level = level
 		_configure_level()
 
 
-func _on_reset_requested() -> void:
-	if ui_managed and phase == Phase.GAME_OVER:
-		return
-	if phase == Phase.GAME_OVER or (phase == Phase.RESULT and result.passed):
-		restart_round()
+func _select_endless_rule() -> void:
+	if _initial_replay != null:
+		mode_level = _initial_replay.mode_level
+		_endless_sequence_length = _initial_replay.sequence_length
+	else:
+		mode_level = randi_range(FROZEN_LEVEL, LAST_LEVEL)
+		_endless_sequence_length = randi_range(2, 3) if mode_level == SEQUENCE_LEVEL else 0
+	_configure_level()
 
 
 func _process(delta: float) -> void:
@@ -321,10 +349,7 @@ func _process(delta: float) -> void:
 			seconds_remaining = maxf(0.0, seconds_remaining - delta)
 			memorize_elapsed = memorize_seconds - seconds_remaining
 			if seconds_remaining == 0.0:
-				if shifting_ring:
-					_change_phase(Phase.SHIFT)
-				else:
-					_change_phase(Phase.WAIT if mode_level == WAIT_LEVEL else Phase.HIDE)
+				_change_phase(Phase.SHIFT if shifting_ring else Phase.WAIT)
 				return
 		Phase.SHIFT:
 			seconds_remaining = maxf(0.0, seconds_remaining - delta)
@@ -333,16 +358,13 @@ func _process(delta: float) -> void:
 			_arena.show_ring_shift(progress, ring_shift_slots, ring_shift_tile_steps)
 			if seconds_remaining == 0.0:
 				tile_color_ids = _arena.shift_ring_colors(tile_color_ids, ring_decoy_id, ring_shift_tile_steps)
-				_change_phase(Phase.MOVE)
+				_change_phase(Phase.WAIT)
 				return
 		Phase.WAIT:
 			seconds_remaining = maxf(0.0, seconds_remaining - delta)
 			if seconds_remaining == 0.0:
 				_change_phase(Phase.MOVE)
 				return
-		Phase.HIDE:
-			_change_phase(Phase.MOVE)
-			return
 		Phase.MOVE:
 			if sprint_tutorial:
 				var tile := _arena.get_tile_at_position(_player.global_position)
@@ -402,11 +424,10 @@ func _change_phase(next_phase: Phase) -> void:
 			_arena.set_colors_visible(false)
 			seconds_remaining = ring_shift_duration()
 			_arena.show_ring_shift(0.0, ring_shift_slots, ring_shift_tile_steps)
-		Phase.HIDE, Phase.WAIT:
+		Phase.WAIT:
 			_set_movement_allowed(false)
 			_arena.set_colors_visible(false)
-			if phase == Phase.WAIT:
-				seconds_remaining = WAIT_SECONDS
+			seconds_remaining = wait_seconds
 		Phase.MOVE:
 			_set_movement_allowed(true)
 			seconds_remaining = move_seconds
@@ -530,6 +551,8 @@ func _generate_layout() -> void:
 
 
 func get_board_replay_code() -> String:
+	if mode_level == AWAITING_ENDLESS_DRAW:
+		return ""
 	var replay := BoardReplay.new(grid_size, color_count, last_layout_seed, sprint_tutorial)
 	replay.level = level
 	replay.round_in_level = round_in_level

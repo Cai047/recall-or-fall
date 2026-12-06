@@ -298,33 +298,32 @@ func _run() -> void:
 	_check(pitch.rotation_degrees.x <= 15.1 and pitch.rotation_degrees.x >= 14.8,
 		"Looking up stops at the camera pitch limit.")
 
-	# Reset an active sprint with the movement keys released in the same frame,
-	# so held input cannot immediately begin a new movement after respawning.
 	_place_player(Vector3(0.0, 0.15, 0.0))
 	await _frames(24)
 	Input.action_press("move_right")
 	Input.action_press("sprint")
 	await _frames(36)
 	_check(float(player.get("sprint_blend")) > 0.95, "Sprint can be entered again after recapturing the mouse.")
-	Input.action_release("move_right")
-	Input.action_release("sprint")
 	var reset_key := InputEventKey.new()
 	reset_key.physical_keycode = KEY_R
 	reset_key.pressed = true
 	Input.parse_input_event(reset_key)
 	await _frames(3)
 	var spawn: Vector3 = player.get("spawn_point")
-	_check(Vector2(player.global_position.x - spawn.x, player.global_position.z - spawn.z).length() < 0.05,
-		"Pressing R returns the character to the starting tile.")
-	_check(float(player.get("sprint_blend")) < 0.001
-		and float(animation_tree.get("parameters/Sprint/blend_amount")) < 0.001,
-		"Reset immediately clears both the stored sprint blend and its animation parameter.")
+	_check(Vector2(player.global_position.x - spawn.x, player.global_position.z - spawn.z).length() > 1.0
+		and float(player.get("sprint_blend")) > 0.95, "R leaves the moving player away from spawn and still sprinting.")
 	reset_key = InputEventKey.new()
 	reset_key.physical_keycode = KEY_R
 	reset_key.pressed = false
 	Input.parse_input_event(reset_key)
+	Input.action_release("move_right")
+	Input.action_release("sprint")
 	_place_player(Vector3(30.0, float(player.get("respawn_height")) - 1.0, 30.0))
-	await _frames(30)
+	await _frames(2)
+	_check(float(player.get("sprint_blend")) < 0.001
+		and float(animation_tree.get("parameters/Sprint/blend_amount")) < 0.001,
+		"An automatic fall respawn clears the sprint blend and its animation parameter.")
+	await _frames(28)
 	_check(player.global_position.distance_to(Vector3(spawn.x, 0.0, spawn.z)) < 0.15 and player.is_on_floor(),
 		"Falling below the arena safely respawns the player on the center tile.")
 	_finish()

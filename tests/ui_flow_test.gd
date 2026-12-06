@@ -98,7 +98,7 @@ func _test_pause_and_settings() -> void:
 	_click(Vector2(8, 8))
 	_key(KEY_R)
 	await _frames(3)
-	_check(app.page == "pause" and paused and not app.player.mouse_captured, "Background clicks and Retry cannot escape the pause menu.")
+	_check(app.page == "pause" and paused and not app.player.mouse_captured, "Background clicks and R leave the pause menu open.")
 	_check(is_equal_approx(app.round_controller.seconds_remaining, time_before), "Menu input cannot restart a round behind the overlay.")
 	app.open_settings("pause")
 	await _frames(2)
@@ -106,6 +106,11 @@ func _test_pause_and_settings() -> void:
 	var effects := app.body.find_child("effects_volume", true, false) as HSlider
 	var sensitivity := app.body.find_child("sensitivity", true, false) as HSlider
 	_check(music != null and effects != null and sensitivity != null, "Settings exposes music, effects, and mouse sensitivity controls.")
+	var has_continue_button := false
+	for button: Button in app.body.find_children("*", "Button", false, false):
+		if button.text.begins_with("Continue after round"):
+			has_continue_button = true
+	_check(not has_continue_button and not app.preferences.bindings.has("reset_player"), "General settings omit the old Continue after round binding.")
 	_check(root.gui_get_focus_owner() == sensitivity, "Opening settings focuses its first adjustable control for keyboard input.")
 	if music != null and effects != null and sensitivity != null:
 		music.value = 0.37
@@ -147,9 +152,37 @@ func _test_pause_and_settings() -> void:
 	_check(app.page == "pause" and paused, "Losing application focus pauses through the same menu flow.")
 	app.resume_game()
 	app.round_controller.set_process(false)
-	_enter_move()
 	var hud := app.game.get_node("HUD")
+	var controller := app.round_controller
+	controller._process(controller.seconds_remaining)
+	_check_wait_hud(hud, 2)
+	controller._process(0.75)
+	controller.set_process(true)
+	app.show_menu("pause")
+	await _frames(90)
+	_check(controller.phase == RoundController.Phase.WAIT and is_equal_approx(controller.seconds_remaining, 1.25),
+		"Pausing the ordinary hidden-board wait freezes its timer.")
+	app.resume_game()
+	controller.set_process(false)
+	controller._process(1.0)
+	_check_wait_hud(hud, 1)
+	controller._process(0.25)
 	_check(_target_visible(hud), "MOVE shows an upper-center target name and color.")
+	_check(controller.phase == RoundController.Phase.MOVE and app.player.controls_enabled
+		and is_equal_approx(controller.seconds_remaining, controller.move_seconds),
+		"The ordinary wait ends with the full movement window.")
+
+func _check_wait_hud(hud: Node, displayed_seconds: int) -> void:
+	var controller := app.round_controller
+	var overlay: Control = hud.get("_wait_overlay")
+	var countdown: Label = hud.get("_wait_countdown")
+	_check(controller.phase == RoundController.Phase.WAIT and overlay.is_visible_in_tree()
+		and countdown.text.split(" ", false) == PackedStringArray(["WAIT", str(displayed_seconds)]),
+		"The WAIT overlay displays WAIT %d." % displayed_seconds)
+	_check(not controller.colors_visible and not app.player.controls_enabled
+		and controller.target_color_id == -1 and controller.target_sequence.is_empty()
+		and not _target_visible(hud) and not _sequence_visible(hud),
+		"While the countdown is visible, tiles stay hidden, movement is locked, and no targets appear.")
 
 func _test_mode_hints() -> void:
 	await _fixture(RoundController.WAIT_LEVEL)
@@ -157,12 +190,10 @@ func _test_mode_hints() -> void:
 	app.round_controller._process(app.round_controller.seconds_remaining)
 	_check(app.round_controller.phase == RoundController.Phase.MEMORIZE and not _target_visible(hud), "Delayed recall memorization does not expose a target.")
 	app.round_controller._process(app.round_controller.seconds_remaining)
-	_check(app.round_controller.phase == RoundController.Phase.WAIT and is_equal_approx(app.round_controller.seconds_remaining, 3.0), "Delayed recall begins a separate three-second WAIT.")
-	_check(not _target_visible(hud) and not _sequence_visible(hud) and app.round_controller.target_color_id == -1, "WAIT reveals neither target color nor sequence.")
-	_check(not app.player.controls_enabled and not app.round_controller.colors_visible, "WAIT locks movement and hides tile colors.")
-	app.round_controller._process(1.0)
-	_check(is_equal_approx(app.round_controller.seconds_remaining, 2.0) and not _target_visible(hud), "The second WAIT tick still reveals no target.")
-	app.round_controller._process(2.0)
+	_check(is_equal_approx(app.round_controller.seconds_remaining, 4.0), "Delayed Recall starts a four-second wait.")
+	for second in range(4, 0, -1):
+		_check_wait_hud(hud, second)
+		app.round_controller._process(1.0)
 	_check(app.round_controller.phase == RoundController.Phase.MOVE and _target_visible(hud), "Only after WAIT ends does the target appear.")
 	_check(is_equal_approx(app.round_controller.seconds_remaining, app.round_controller.move_seconds), "The movement deadline starts with its full independent budget.")
 	await _fixture(RoundController.FROZEN_LEVEL)
@@ -176,7 +207,7 @@ func _test_mode_hints() -> void:
 	_check(not app.player.controls_enabled and Vector2(app.player.global_position.x, app.player.global_position.z).distance_to(Vector2(start.x, start.z)) < 0.01, "Frozen Memory prevents horizontal movement.")
 	_check(not is_equal_approx(app.player.camera_rig.yaw_pivot.rotation.y, yaw), "Frozen Memory still allows camera inspection.")
 	_enter_move()
-	_check(app.player.controls_enabled and not app.round_controller.colors_visible, "Frozen movement unlocks when the board becomes gray.")
+	_check(app.player.controls_enabled and not app.round_controller.colors_visible, "Frozen movement unlocks for the target after the wait.")
 	await _fixture(RoundController.WARM_LEVEL)
 	_enter_move()
 	var target: Color = app.round_controller.get_target_color(app.round_controller.target_color_id)
@@ -188,6 +219,8 @@ func _test_sequence_pause() -> void:
 	var hud := app.game.get_node("HUD")
 	app.round_controller._process(app.round_controller.seconds_remaining)
 	_check(not _sequence_visible(hud) and not _target_visible(hud), "Sequence memorization hides all three ordered targets.")
+	app.round_controller._process(app.round_controller.seconds_remaining)
+	_check_wait_hud(hud, 2)
 	_enter_move()
 	_check(app.round_controller.target_sequence.size() == 3 and _sequence_visible(hud), "The third sequence round reveals three targets when MOVE starts.")
 	await _stand_on_target()
@@ -228,6 +261,10 @@ func _test_sequence_pause() -> void:
 	_check(app.round_controller.phase == RoundController.Phase.RESULT and is_equal_approx(app.round_controller.seconds_remaining, feedback_time), "Pause freezes successful feedback and automatic advancement.")
 	app.resume_game()
 	app.round_controller.set_process(false)
+	_key(KEY_R)
+	Input.flush_buffered_events()
+	_check(app.round_controller.phase == RoundController.Phase.RESULT and is_equal_approx(app.round_controller.seconds_remaining, feedback_time)
+		and app.round_controller.score == 40, "R leaves the win feedback and its full automatic countdown in place.")
 	app.round_controller._process(feedback_time)
 	_check(app.round_controller.level == RoundController.RING_LEVEL and app.round_controller.round_in_level == 1 and app.round_controller.ring_only, "Finishing level seven advances to the confirmed ring level.")
 
@@ -259,10 +296,15 @@ func _test_lives_summary() -> void:
 	_check(app.page == "results" and paused and not app.session_active and app.round_controller.lives == 0, "The last fall automatically opens Run Summary after the fall event.")
 	_check(app.body.get_node("FinalScore").text == "Score  40" and app.content.get_node("Subtitle").text.contains("Level 8"), "The summary emphasizes the correct final score and reached level.")
 	_check(app.failures == 3 and app.cleared == 1, "The summary counts each failure once without losing cleared rounds.")
-	app.new_game()
+	_key(KEY_R)
+	Input.flush_buffered_events()
+	_check(app.page == "results" and app.round_controller.phase == RoundController.Phase.GAME_OVER
+		and app.round_controller.score == 40, "R leaves the final score and game-over menu in place.")
+	_key(KEY_ENTER)
+	Input.flush_buffered_events()
 	app.round_controller.set_process(false)
 	await _frames(3)
-	_check(app.round_controller.level == 1 and app.round_controller.round_in_level == 1 and app.round_controller.lives == 3 and app.round_controller.score == 0, "Play again resets Level 1, three lives, and zero score.")
+	_check(app.round_controller.level == 1 and app.round_controller.round_in_level == 1 and app.round_controller.lives == 3 and app.round_controller.score == 0, "Restart from Level 1 resets Level 1, three lives, and zero score.")
 	_check(app.cleared == 0 and app.failures == 0 and app.streak == 0 and app.preferences.best_score == 40, "A fresh run clears session counters but preserves the earned best score.")
 	_check(is_equal_approx(app.player.camera_rig.mouse_sensitivity, 0.004) and is_equal_approx(app.audio.effects_volume, 0.21), "A fresh run preserves settings on its new camera and audio controller.")
 
@@ -273,6 +315,10 @@ func _test_airborne_fallback() -> void:
 	_check(app.round_controller.result.reason == RoundController.Result.Reason.AIRBORNE and app.round_controller.lives == 2, "An injected airborne deadline failure spends exactly one life.")
 	app.round_controller._process(RoundController.FAILURE_FALL_TIMEOUT - 0.1)
 	_check(app.round_controller.phase == RoundController.Phase.RESULT and not app.round_controller.auto_retry_pending, "The fallback leaves time for fall feedback before retry.")
+	_key(KEY_R)
+	Input.flush_buffered_events()
+	_check(app.round_controller.phase == RoundController.Phase.RESULT and app.round_controller.lives == 2
+		and not app.round_controller.auto_retry_pending, "R cannot skip the fall feedback or spend another life.")
 	app.round_controller._process(0.11)
 	app.round_controller._process(app.round_controller.fall_retry_seconds)
 	_check(app.round_controller.phase == RoundController.Phase.READY and app.round_controller.result == null and app.page == "play", "A failure without a delivered fall event still automatically retries.")
@@ -292,8 +338,14 @@ func _fixture(level: int, round_number: int = 1) -> void:
 func _test_ring_failure_feedback() -> void:
 	for reason in [RoundController.Result.Reason.WRONG_COLOR, RoundController.Result.Reason.NO_TILE, RoundController.Result.Reason.AIRBORNE]:
 		await _fixture(RoundController.RING_LEVEL)
-		_enter_move()
 		var controller := app.round_controller
+		if reason == RoundController.Result.Reason.WRONG_COLOR:
+			controller._process(controller.ready_seconds)
+			controller._process(controller.memorize_seconds)
+			_check(controller.phase == RoundController.Phase.SHIFT, "The ring shift plays before the wait.")
+			controller._process(controller.seconds_remaining)
+			_check_wait_hud(app.game.get_node("HUD"), 2)
+		_enter_move()
 		var arena: SkyArena = app.game.get_node("Arena")
 		var white_index := controller.tile_color_ids.find(SkyArena.WHITE_TILE_ID)
 		var white_cell := Vector2i(white_index % arena.grid_size, white_index / arena.grid_size)
@@ -324,14 +376,14 @@ func _enter_move() -> void:
 		if app.round_controller.phase == RoundController.Phase.MOVE:
 			return
 		app.round_controller._process(app.round_controller.seconds_remaining)
-	_check(false, "The fixture reaches the MOVE phase.")
+	_check(app.round_controller.phase == RoundController.Phase.MOVE, "The fixture reaches the MOVE phase.")
 
 func _test_checkpoint_menu() -> void:
 	app.new_game()
 	var controller := app.round_controller
 	controller.set_process(false)
-	# Complete three levels, then earn another 60 points after the Level 4 checkpoint.
-	for cleared_round in 11:
+	# Reach and confirm Level 5 before losing all lives. Both Level 4 and 5 will be replayed.
+	for cleared_round in 12:
 		if cleared_round == 6:
 			_check(controller.sprint_tutorial and app.cleared == 6 and controller.score == 200,
 				"Finishing Level 2 opens the sprint interlude after six scored rounds.")
@@ -348,8 +400,8 @@ func _test_checkpoint_menu() -> void:
 		controller.confirm_level_intro()
 		controller._finish_round(RoundController.Result.Reason.CORRECT)
 		controller.restart_round()
-	_check(controller.level == 4 and controller.checkpoint_score == 300 and controller.score == 360
-		and app.cleared == 11, "The checkpoint captures progress before the next two clears.")
+	_check(controller.level == 5 and controller.confirm_level_intro() and controller.checkpoint_score == 300
+		and controller.score == 400 and app.cleared == 12, "Reaching Level 5 keeps the original Level 4 checkpoint.")
 	for life in controller.lives:
 		controller._on_player_fell()
 		if controller.lives > 0:
@@ -357,29 +409,59 @@ func _test_checkpoint_menu() -> void:
 	await _frames(3)
 	var buttons := app.body.find_children("*", "Button", false, false)
 	_check(app.page == "results" and buttons.size() == 3 and buttons[0].text == "Continue from Level 4"
-		and buttons[1].text == "Play again" and buttons[2].text == "Main menu",
+		and buttons[1].text == "Restart from Level 1" and buttons[2].text == "Main menu",
 		"Campaign game over offers the latest checkpoint first, alongside a fresh run and the main menu.")
 	if buttons.is_empty() or buttons[0].text != "Continue from Level 4":
 		return
 	var failed_attempts := app.failures
 	var active_time := app.elapsed
-	buttons[0].pressed.emit()
-	buttons[0].pressed.emit()
+	_check(root.gui_get_focus_owner() == buttons[0], "Continue is the focused results button.")
+	_key(KEY_ENTER)
+	Input.flush_buffered_events()
+	_check(app.page == "play", "Enter activates the focused checkpoint button.")
+	buttons[0].pressed.emit() # A duplicate activation must be harmless.
 	_check(app.page == "play" and app.session_active and app.player.mouse_captured and not paused
 		and app.round_controller == controller and controller.level == 4 and controller.round_in_level == 1
 		and controller.lives == 3 and controller.score == 300 and app.cleared == 9,
-		"Continue resumes the same run at Level 4 with saved progress and three lives even after a double click.")
+		"Continue resumes the same run at Level 4 with saved progress and three lives even after a duplicate activation.")
 	_check(app.streak == 0 and app.failures == failed_attempts and app.elapsed == active_time,
 		"Continue preserves total failures and elapsed play time and starts a fresh streak.")
+	var hud := app.game.get_node("HUD")
+	await _frames(3)
+	_check(controller.phase == RoundController.Phase.INTRO and hud.start_prompt.is_visible_in_tree()
+		and not app.player.controls_enabled, "Enter leaves the restored Level 4 instructions waiting for Space.")
+	_key(KEY_SPACE)
+	await _frames(2)
+	controller.set_process(false)
+	_check(controller.phase == RoundController.Phase.READY and not hud.start_prompt.visible,
+		"A fresh Space starts the restored Level 4.")
 	controller._finish_round(RoundController.Result.Reason.CORRECT)
-	_check(controller.score == 330 and app.cleared == 10 and app.preferences.best_round == 11
-		and app.preferences.best_score == 360, "Replaying a previously cleared round cannot inflate high scores or cleared rounds.")
+	_check(controller.score == 330 and app.cleared == 10 and app.preferences.best_round == 12
+		and app.preferences.best_score == 400, "Replaying a previously cleared round cannot inflate high scores or cleared rounds.")
+	controller.restart_round()
+	for round_number in [2, 3]:
+		_check(controller.round_in_level == round_number and controller.phase == RoundController.Phase.READY,
+			"Replayed Level 4 round %d starts without repeating the introduction." % round_number)
+		if round_number == 3:
+			_key_event(KEY_SPACE, true)
+			Input.flush_buffered_events()
+		controller._finish_round(RoundController.Result.Reason.CORRECT)
+		controller.restart_round()
+	_key_event(KEY_SPACE, true, true)
+	_key_event(KEY_SPACE, false)
+	await _frames(2)
+	_check(controller.level == 5 and controller.round_in_level == 1 and controller.phase == RoundController.Phase.INTRO
+		and hud.start_prompt.is_visible_in_tree(), "Holding Space from Level 4 leaves the previously visited Level 5 introduction open.")
+	_key(KEY_SPACE)
+	await _frames(2)
+	_check(controller.phase == RoundController.Phase.READY and not hud.start_prompt.visible,
+		"A new Space press confirms the revisited Level 5.")
 	app.show_menu("pause")
 	app.show_menu("results")
 	buttons = app.body.find_children("*", "Button", false, false)
-	_check(buttons.size() == 2 and buttons[0].text == "Play again", "Ending a run by choice keeps the ordinary results menu.")
+	_check(buttons.size() == 2 and buttons[0].text == "Restart from Level 1", "Ending a run by choice keeps the ordinary results menu.")
 	buttons[0].pressed.emit()
-	_check(app.round_controller.checkpoint_level == 0 and app.cleared == 0, "Play again starts without the previous run's checkpoint.")
+	_check(app.round_controller.checkpoint_level == 0 and app.cleared == 0, "Restart from Level 1 starts without the previous run's checkpoint.")
 
 func _stand_on_target() -> void:
 	var arena: SkyArena = app.game.get_node("Arena")
@@ -418,8 +500,15 @@ func _test_tutorial() -> void:
 	app.resume_game()
 	await _frames(3)
 	_check(app.game.get("_hud").get("_description").text.contains("K"), "Tutorial instructions reflect a changed movement binding.")
-	app.retry_round()
-	_check(app.game.step == Tutorial.Step.MOVEMENT, "Tutorial Retry restarts its current movement step.")
+	app.show_menu("pause")
+	var retry_button: Button
+	for button: Button in app.body.find_children("*", "Button", false, false):
+		if button.text == "Retry step":
+			retry_button = button
+	_check(retry_button != null, "The How to play pause menu offers Retry step.")
+	if retry_button != null:
+		retry_button.pressed.emit()
+	_check(app.page == "play" and not paused and app.game.step == Tutorial.Step.MOVEMENT, "Retry step resumes movement practice through the tutorial pause menu.")
 	var tutorial := app.game as Tutorial
 	var spawn := app.player.spawn_point
 	var forward_key := InputEventKey.new()
@@ -484,6 +573,8 @@ func _test_tutorial() -> void:
 func _test_tutorial_deadline(tutorial: Tutorial) -> void:
 	# The center spawn is blue. Let the actual clocks expire without giving any input.
 	await _await_tutorial_step(Tutorial.Step.RECALL, 365)
+	_check(tutorial.step == Tutorial.Step.RECALL and is_equal_approx(tutorial.remaining, Tutorial.RECALL_SECONDS),
+		"The standalone lesson goes directly from memorization to its full recall timer.")
 	await _await_tutorial_step(Tutorial.Step.FAILED, 305)
 	if tutorial.step != Tutorial.Step.FAILED:
 		_check(false, "Standing on blue at the recall deadline fails the practice round.")
@@ -534,21 +625,22 @@ func _until_phase(expected: int, limit: int) -> void:
 		if app.round_controller.phase == expected:
 			return
 		await process_frame
-	_check(false, "Phase %s is reached within %d frames." % [RoundController.Phase.keys()[expected], limit])
+	_check(false, "Phase %s is reached within %d frames." % [RoundController.Phase.find_key(expected), limit])
 
 func _frames(count: int) -> void:
 	for frame in count:
 		await process_frame
 
 func _key(code: int) -> void:
+	_key_event(code, true)
+	_key_event(code, false)
+
+func _key_event(code: int, pressed: bool, echo := false) -> void:
 	var event := InputEventKey.new()
 	event.physical_keycode = code
 	event.keycode = code
-	event.pressed = true
-	Input.parse_input_event(event)
-	event = InputEventKey.new()
-	event.physical_keycode = code
-	event.keycode = code
+	event.pressed = pressed
+	event.echo = echo
 	Input.parse_input_event(event)
 
 func _click(point: Vector2) -> void:

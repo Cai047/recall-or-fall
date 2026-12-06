@@ -4,7 +4,7 @@ const Preferences = preload("res://scripts/player_preferences.gd")
 const Graphics = preload("res://scripts/visual/graphics_settings.gd")
 const GAME = preload("res://scenes/enhanced_main.tscn")
 const TUTORIAL = preload("res://scenes/tutorial.tscn")
-const ACTION_NAMES := {"move_forward": "Forward", "move_backward": "Backward", "move_left": "Left", "move_right": "Right", "sprint": "Sprint", "reset_player": "Continue after round"}
+const ACTION_NAMES := {"move_forward": "Forward", "move_backward": "Backward", "move_left": "Left", "move_right": "Right", "sprint": "Sprint"}
 
 @export var settings_path := "user://player_settings.cfg"
 @export var save_enabled := true
@@ -132,7 +132,7 @@ func show_menu(next_page: String) -> void:
 			content.get_node("Subtitle").text = "Your tutorial is paused." if in_tutorial else _stats_text()
 			_button("Resume", resume_game, true)
 			if in_tutorial:
-				_button("Retry step", retry_round)
+				_button("Retry step", retry_tutorial_step)
 			_button("Settings", open_settings.bind("pause"))
 			_button("Exit tutorial" if in_tutorial else "End run", _leave_tutorial if in_tutorial else show_menu.bind("results"))
 		"results":
@@ -149,7 +149,7 @@ func show_menu(next_page: String) -> void:
 			if can_continue:
 				_button("Continue from Level %d" % round_controller.checkpoint_level, _continue_from_checkpoint, true)
 				message.text = "Continue with %d lives and %d points." % [RoundController.STARTING_LIVES, round_controller.checkpoint_score]
-			_button("Play again", new_game, not can_continue)
+			_button("Restart from Level 1", new_game, not can_continue)
 			_button("Main menu", show_menu.bind("main"))
 		"settings":
 			_build_settings()
@@ -167,11 +167,8 @@ func open_settings(from_page: String) -> void:
 	return_page = from_page
 	show_menu("settings")
 
-func retry_round() -> void:
-	if in_tutorial:
-		game.retry_step()
-	else:
-		round_controller._on_reset_requested()
+func retry_tutorial_step() -> void:
+	game.retry_step()
 	resume_game()
 
 func _button(text: String, callback: Callable, primary := false) -> Button:
@@ -303,7 +300,7 @@ func _process(delta: float) -> void:
 		elapsed += delta
 	debug.visible = debug.visible and page == "play" and not in_tutorial
 	if debug.visible and round_controller != null:
-		debug.text = "%s  %.2fs  |  %s  |  %dx%d\nBoard %s  |  target %d  |  tile %s\nInput %s  |  mouse %s  |  %.0f FPS" % [RoundController.Phase.keys()[round_controller.phase], round_controller.seconds_remaining, game.get_node("HUD").progress.text, round_controller.grid_size, round_controller.grid_size, round_controller.get_board_replay_code(), round_controller.target_color_id, str(game.get_node("Arena").get_tile_at_position(player.global_position)), str(player.controls_enabled), str(player.mouse_captured), Engine.get_frames_per_second()]
+		debug.text = "%s  %.2fs  |  %s  |  %dx%d\nBoard %s  |  target %d  |  tile %s\nInput %s  |  mouse %s  |  %.0f FPS" % [RoundController.Phase.find_key(round_controller.phase), round_controller.seconds_remaining, game.get_node("HUD").progress.text, round_controller.grid_size, round_controller.grid_size, round_controller.get_board_replay_code(), round_controller.target_color_id, str(game.get_node("Arena").get_tile_at_position(player.global_position)), str(player.controls_enabled), str(player.mouse_captured), Engine.get_frames_per_second()]
 
 func _input(event: InputEvent) -> void:
 	if not event is InputEventKey or not event.pressed or event.echo:
@@ -322,7 +319,13 @@ func _input(event: InputEvent) -> void:
 			var button := get_viewport().gui_get_focus_owner()
 			if button is Button:
 				button.text = "Key in use or reserved. Try again."
-			message.text = "Space is reserved for starting a level." if key == KEY_SPACE else "That key is reserved or already in use. Choose another, or Esc to cancel."
+			match key:
+				KEY_SPACE:
+					message.text = "Space is reserved for starting a level."
+				KEY_R:
+					message.text = "R is reserved for retrying a tutorial step."
+				_:
+					message.text = "That key is reserved or already in use. Choose another, or Esc to cancel."
 	elif key == KEY_ESCAPE:
 		get_viewport().set_input_as_handled()
 		if page == "play":
@@ -333,9 +336,6 @@ func _input(event: InputEvent) -> void:
 			_save_and_back()
 	elif key == KEY_F3 and page == "play" and not in_tutorial:
 		debug.visible = not debug.visible
-		get_viewport().set_input_as_handled()
-	elif page == "play" and not in_tutorial and event.is_action_pressed("reset_player"):
-		round_controller._on_reset_requested()
 		get_viewport().set_input_as_handled()
 
 func _capture_changed(captured: bool) -> void:

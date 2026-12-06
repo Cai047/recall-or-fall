@@ -17,6 +17,7 @@ const Graphics = preload(
 
 var _checks := 0
 var _failures := 0
+var _retry_respawns := 0
 
 
 func _initialize() -> void:
@@ -197,12 +198,27 @@ func _run() -> void:
 		"Failure enters retry state"
 	)
 
-	tutorial.retry_step()
+	var retry := InputEventKey.new()
+	retry.keycode = KEY_R
+	retry.physical_keycode = KEY_R
+	retry.pressed = true
+	tutorial.player.respawned.connect(func(): _retry_respawns += 1)
+	tutorial.player.set_mouse_captured(false)
+	root.push_input(retry, true)
+	_check(tutorial.step == Tutorial.Step.FAILED and _retry_respawns == 0, "R cannot retry while the standalone tutorial is paused")
+	tutorial.player.set_mouse_captured(true)
+	root.push_input(retry, true)
 
 	_check(
-		tutorial.step == Tutorial.Step.MEMORIZE,
-		"Retry returns to memorization"
+		tutorial.step == Tutorial.Step.MEMORIZE and _retry_respawns == 1,
+		"R retries the current step exactly once in the standalone tutorial"
 	)
+	retry.echo = true
+	root.push_input(retry, true)
+	_check(_retry_respawns == 1, "Holding R does not repeat the retry")
+	retry.echo = false
+	retry.pressed = false
+	root.push_input(retry, true)
 
 	tutorial.reset_tutorial()
 

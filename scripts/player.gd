@@ -6,7 +6,6 @@ extends CharacterBody3D
 signal mouse_capture_changed(captured: bool)
 signal respawned
 signal sprint_unlock_changed(unlocked: bool)
-signal reset_requested
 signal next_round_requested
 signal fell
 
@@ -77,12 +76,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
 		set_mouse_captured(true)
-	elif event.is_action_pressed("reset_player") and not event.is_echo():
-		if reset_managed_externally:
-			reset_requested.emit()
-		else:
-			reset_to_spawn()
-		get_viewport().set_input_as_handled()
 
 
 func _notification(what: int) -> void:

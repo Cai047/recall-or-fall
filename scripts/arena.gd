@@ -159,7 +159,17 @@ func apply_layout(board_size: int, color_ids: PackedInt32Array, decoy_id: int = 
 	old_board.queue_free()
 	_tiles.clear()
 	_build_board(animate_entry)
+	$Scenery.show()
 	return true
+
+
+func hide_for_endless_intro() -> void:
+	$ColorTiles.hide()
+	$Scenery.hide()
+	hide_ring_shift()
+	# The orbit camera can still collide with invisible tiles.
+	for tile: BoardTile in _tiles.values():
+		tile.collision_layer = 0
 
 
 func set_colors_visible(show_colors: bool) -> void:
