@@ -324,7 +324,10 @@ func update_round(controller: Controller, color: Color, color_name: String) -> v
 			phase_label.text = "Target %d of %d" % [controller.completed_steps + 1, controller.target_sequence.size()] if sequence_mode else "Find this color"
 			_instruction.text = "Stand on the target when its countdown ends."
 			if controller.sprint_tutorial:
-				_instruction.text = "Hold %s · Reach the far row" % _sprint_key()
+				phase_label.text = "Hold %s to sprint to the opposite row." % _sprint_key()
+				_instruction.text = ""
+				target_row.hide()
+				countdown.visible = controller.move_elapsed > 0.0
 			if controller.ring_only:
 				_instruction.text += " Center is empty; follow the outer ring."
 		Controller.Phase.RESULT:
@@ -510,7 +513,7 @@ func _fit_card() -> void:
 func _layout() -> void:
 	var width := maxf(_root.size.x, 320.0)
 	var card_width := minf(740.0, width - 40.0)
-	_card.position = Vector2((width - card_width) * 0.5, 128)
+	_card.position = Vector2((width - card_width) * 0.5, 116)
 	_card.custom_minimum_size.x = card_width
 	_card.size = Vector2(card_width, 0)
 	_ready_overlay.get_child(0).custom_minimum_size.x = card_width - 40.0

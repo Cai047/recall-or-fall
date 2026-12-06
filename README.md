@@ -20,13 +20,13 @@ Each level has three rounds worth 30, 30 and 40 points. You start with three sha
 | 8 | Memorize the colors around the 5×5 ring. Half of the tiles are white decoys. When the colors disappear, follow the arrow clockwise by 1–4 tiles, counting white tiles too. Then move to the target color’s new spot. |
 | Endless | After Level 8, each round draws one rule from Levels 4–8, including the shifting ring. Lives and score carry over. Your last life ends the run. |
 
-The first round of each campaign level opens a level introduction. Read the rule, then press Space to start: the character stays still, board colors and targets stay hidden, and no countdown or active run time passes while reading. Space is reserved for this confirmation. Each introduction appears once per level per run; rounds 2–3 and failed-attempt retries continue automatically.
+The first round of each campaign level, except the sprint lesson, opens a level introduction. Read the rule, then press Space to start: the character stays still, board colors and targets stay hidden, and no countdown or active run time passes while reading. Space is reserved for this confirmation. Each introduction appears once per level per run; rounds 2–3 and failed-attempt retries continue automatically.
 
-After confirmation, normal preparation lasts its full 2 seconds with movement available; the sprint lesson holds the player until its start. Level 3 explains sprinting in its introduction and does not show a second teaching card. Endless preparation lasts 4 seconds to read the sampled rule and always begins automatically, without Space confirmation. The HUD identifies movement restrictions, target order, remaining time, lives and score.
+After confirmation, normal preparation lasts its full 2 seconds with movement available. Level 3's sprint lesson begins immediately with a single hint showing the configured sprint key. It skips the introduction and preparation, reveals the board and allows movement; its countdown appears and starts only when the character moves. Retrying the lesson uses the same immediate start. Endless preparation lasts 4 seconds to read the sampled rule and always begins automatically, without Space confirmation. The HUD identifies movement restrictions, target order, remaining time, lives and score. Losing the final life opens Run Summary after the fall feedback.
 
 Starting Level 4 or 7 saves a checkpoint for the current run. If you run out of lives during the campaign, Run Summary lets you continue from your latest checkpoint with three lives and the score you had when you reached it. **Play again** starts a fresh run and keeps your settings and best score.
 
-Central hints use outlined text without a background panel. They sit 24 pixels lower than the previous HUD; target swatches, text and timers are approximately 18% larger, with a compact sequence layout for narrow viewports.
+Central hints use outlined text without a background panel. They sit 12 pixels lower than the original HUD; target swatches, text and timers are approximately 18% larger, with a compact sequence layout for narrow viewports.
 
 ## Reproducing a board
 
