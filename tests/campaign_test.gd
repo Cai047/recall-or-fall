@@ -97,8 +97,8 @@ func _run() -> void:
 	replay_key.physical_keycode = KEY_R
 	replay_key.pressed = true
 	root.push_input(replay_key)
-	_check(controller.phase == RoundController.Phase.READY and controller.level == 1 and controller.round_in_level == 1
-		and controller.lives == 3 and controller.score == 0, "replay starts a fresh campaign")
+	_check(controller.phase == RoundController.Phase.INTRO and controller.level == 1 and controller.round_in_level == 1
+		and controller.lives == 3 and controller.score == 0, "replay starts a fresh campaign with its introduction")
 	# A miss in the new mode must give the player another full memory and wait period.
 	controller.level = 5
 	controller.mode_level = 5
@@ -185,6 +185,7 @@ func _check_failure_fallback() -> void:
 	controller.lives = 2
 	controller.score = 90
 	controller.start_round()
+	controller.confirm_level_intro()
 	controller._finish_round(RoundController.Result.Reason.AIRBORNE)
 	controller._process(RoundController.FAILURE_FALL_TIMEOUT - 0.01)
 	_check(controller.phase == RoundController.Phase.RESULT and controller.lives == 1,
@@ -273,6 +274,7 @@ func _check_ready_prompt() -> void:
 
 
 func _play_sprint_tutorial() -> void:
+	controller.confirm_level_intro()
 	var initial_lives := controller.lives
 	var initial_score := controller.score
 	for use_sprint: bool in [false, true]:
@@ -327,6 +329,7 @@ func _play_sprint_tutorial() -> void:
 
 
 func _enter_move(mode: int, try_new_start := true) -> void:
+	controller.confirm_level_intro()
 	_check(not controller.sprint_tutorial and player.sprint_unlocked == (controller.level >= 3),
 		"regular rounds keep sprint unlocked from level three onward")
 	var timers := Vector2(3, 3)

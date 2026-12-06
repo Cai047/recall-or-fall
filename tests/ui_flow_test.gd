@@ -25,6 +25,7 @@ func _run() -> void:
 	_check(not InputMap.has_action("jump") and not app.preferences.bindings.has("jump"), "Gameplay and settings expose no jump action.")
 	_check(app.game.get_node("VisualManager").get("_status") == null, "Managed gameplay removes persistent graphics shortcut text.")
 	app.new_game()
+	app.round_controller.confirm_level_intro()
 	app.round_controller.set_process(false)
 	await _frames(30)
 	var hud := app.game.get_node("HUD")
@@ -229,6 +230,7 @@ func _test_sequence_pause() -> void:
 	_check(app.round_controller.level == RoundController.RING_LEVEL and app.round_controller.round_in_level == 1 and app.round_controller.ring_only, "Finishing level seven advances to the confirmed ring level.")
 
 func _test_lives_summary() -> void:
+	app.round_controller.confirm_level_intro()
 	for attempt in 3:
 		app.round_controller.set_process(true)
 		app.player.global_position = Vector3(30, app.player.respawn_height - 1.0, 30)
@@ -281,10 +283,12 @@ func _fixture(level: int, round_number: int = 1) -> void:
 	controller.round_in_level = round_number
 	controller._configure_level()
 	controller.start_round()
+	controller.confirm_level_intro()
 	controller.set_process(false)
 	await _frames(20)
 
 func _enter_move() -> void:
+	app.round_controller.confirm_level_intro()
 	for step in 4:
 		if app.round_controller.phase == RoundController.Phase.MOVE:
 			return

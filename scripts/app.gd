@@ -279,7 +279,7 @@ func _stats_text() -> String:
 	return "%s\nCleared  %d     Failed attempts  %d     Time  %d:%02d\nBest score  %d     Best streak  %d" % [heading, cleared, failures, int(elapsed) / 60, int(elapsed) % 60, preferences.best_score, preferences.best_streak]
 
 func _process(delta: float) -> void:
-	if page == "play" and session_active:
+	if page == "play" and session_active and round_controller.phase != RoundController.Phase.INTRO:
 		elapsed += delta
 	debug.visible = debug.visible and page == "play" and not in_tutorial
 	if debug.visible and round_controller != null:
@@ -302,7 +302,7 @@ func _input(event: InputEvent) -> void:
 			var button := get_viewport().gui_get_focus_owner()
 			if button is Button:
 				button.text = "Key in use or reserved. Try again."
-			message.text = "That key is reserved or already in use. Choose another, or Esc to cancel."
+			message.text = "Space is reserved for starting a level." if key == KEY_SPACE else "That key is reserved or already in use. Choose another, or Esc to cancel."
 	elif key == KEY_ESCAPE:
 		get_viewport().set_input_as_handled()
 		if page == "play":

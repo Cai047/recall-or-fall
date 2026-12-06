@@ -38,7 +38,7 @@ class Result:
 			return memorize_elapsed + move_elapsed
 
 
-enum Phase { READY, MEMORIZE, HIDE, MOVE, CHECK, RESULT, GAME_OVER, WAIT }
+enum Phase { READY, MEMORIZE, HIDE, MOVE, CHECK, RESULT, GAME_OVER, WAIT, INTRO }
 
 signal state_changed
 signal sequence_step_completed
@@ -91,6 +91,8 @@ var ring_only: bool:
 
 var colors_visible: bool:
 	get:
+		if phase == Phase.INTRO:
+			return false
 		if sprint_tutorial:
 			return true
 		return phase in [Phase.MEMORIZE, Phase.RESULT]
@@ -107,6 +109,7 @@ var _failure_fall_remaining := -1.0
 var _skip_sprint_tutorial := false
 var _ring_only := false
 var _routes_by_start := {}
+var _introduced_levels := {}
 var _arena: SkyArena
 var _player: RecallPlayer
 var _hud: CanvasLayer
@@ -166,7 +169,30 @@ func start_round() -> void:
 	completed_steps = 0
 	memorize_elapsed = 0.0
 	move_elapsed = 0.0
+	_generate_layout()
+	var center := floori(grid_size * 0.5)
+	_arena.apply_layout(grid_size, tile_color_ids)
+	var spawn_row := grid_size - 1 if sprint_tutorial or _ring_only else center
+	var spawn_tile := _arena.get_tile_body(Vector2i(center, spawn_row))
+	_player.spawn_point = spawn_tile.global_position + Vector3.UP * 0.12
+	_player.reset_to_spawn()
+	var needs_intro := level <= LAST_LEVEL and round_in_level == 1 and not _introduced_levels.has(level)
+	_change_phase(Phase.INTRO if needs_intro else Phase.READY)
+
+
+func confirm_level_intro() -> bool:
+	if phase != Phase.INTRO or not _player.mouse_captured or get_tree().paused:
+		return false
+	_introduced_levels[level] = true
 	_change_phase(Phase.READY)
+	return true
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		var key: int = event.physical_keycode if event.physical_keycode != 0 else event.keycode
+		if key == KEY_SPACE and confirm_level_intro():
+			get_viewport().set_input_as_handled()
 
 
 func restart_round() -> void:
@@ -179,6 +205,7 @@ func restart_round() -> void:
 		_skip_sprint_tutorial = false
 		_ring_only = false
 		_endless_sequence_length = 0
+		_introduced_levels.clear()
 		_configure_level()
 	elif result != null and result.passed:
 		_advance_round()
@@ -217,6 +244,8 @@ func _on_reset_requested() -> void:
 
 
 func _process(delta: float) -> void:
+	if phase == Phase.INTRO:
+		return
 	if auto_retry_pending:
 		_fall_retry_remaining = _tick_restart_countdown(_fall_retry_remaining, delta)
 		if _fall_retry_remaining <= 0.0:
@@ -275,19 +304,17 @@ func _change_phase(next_phase: Phase) -> void:
 	phase = next_phase
 	seconds_remaining = 0.0
 	match phase:
+		Phase.INTRO:
+			_set_movement_allowed(false)
+			_player.velocity = Vector3.ZERO
+			_player.set_physics_process(false)
+			_arena.set_colors_visible(false)
 		Phase.READY:
 			seconds_remaining = ready_seconds
 			if level > LAST_LEVEL:
 				seconds_remaining += ENDLESS_HINT_EXTRA_SECONDS
-			_generate_layout()
 			_set_movement_allowed(not sprint_tutorial)
-			var center := floori(grid_size * 0.5)
-			_arena.apply_layout(grid_size, tile_color_ids)
 			_arena.set_colors_visible(sprint_tutorial)
-			var spawn_row := grid_size - 1 if sprint_tutorial or _ring_only else center
-			var spawn_tile := _arena.get_tile_body(Vector2i(center, spawn_row))
-			_player.spawn_point = spawn_tile.global_position + Vector3.UP * 0.12
-			_player.reset_to_spawn()
 			_player.set_physics_process(_player.mouse_captured)
 		Phase.MEMORIZE:
 			_set_movement_allowed(mode_level != FROZEN_LEVEL)
@@ -454,7 +481,7 @@ func _set_movement_allowed(allowed: bool) -> void:
 
 
 func _on_player_fell() -> void:
-	if phase == Phase.GAME_OVER or auto_retry_pending:
+	if phase in [Phase.INTRO, Phase.GAME_OVER] or auto_retry_pending:
 		return
 	_failure_fall_remaining = -1.0
 	if result == null:
@@ -471,5 +498,7 @@ func _on_player_fell() -> void:
 
 func _on_capture_changed(captured: bool) -> void:
 	set_process(captured)
-	_player.set_physics_process(captured and not auto_retry_pending and phase != Phase.GAME_OVER)
+	_player.set_physics_process(captured and not auto_retry_pending and phase not in [Phase.INTRO, Phase.GAME_OVER])
 	_set_movement_allowed(movement_allowed)
+	if phase == Phase.INTRO:
+		_publish_state()

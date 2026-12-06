@@ -42,6 +42,7 @@ class LifeIcon:
 
 var intro: Control
 var round_title: Label
+var start_prompt: Label
 var status: VBoxContainer
 var phase_label: Label
 var target_row: HBoxContainer
@@ -75,8 +76,6 @@ var _previous_lives := -1
 var _previous_score := -1
 var _previous_phase := -1
 var _previous_round := ""
-var _first_mode := true
-var _seen_modes := {}
 var _endless_announced := false
 var _endless_intro := false
 
@@ -121,6 +120,7 @@ func _ready() -> void:
 	_card.add_theme_stylebox_override("panel", _panel_style())
 	_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_card)
+	_card.minimum_size_changed.connect(_fit_card, CONNECT_DEFERRED)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 5)
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -133,14 +133,17 @@ func _ready() -> void:
 	ready_column.add_theme_constant_override("separation", 7)
 	ready_column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ready_overlay.add_child(ready_column)
-	_ready_heading = _label("", 18, ACCENT)
+	_ready_heading = _label("", 21, ACCENT)
 	_ready_heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_ready_mode = _label("", 28)
-	_ready_rule = _label("", 18, MUTED)
+	_ready_mode = _label("", 33)
+	_ready_rule = _label("", 21, MUTED)
 	_ready_rule.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	for label in [_ready_heading, _ready_mode, _ready_rule]:
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		ready_column.add_child(label)
+	start_prompt = _label("Press Space to start", 24, ACCENT)
+	start_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ready_column.add_child(start_prompt)
 	round_title = _ready_heading
 	_wait_overlay = CenterContainer.new()
 	_wait_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -148,10 +151,10 @@ func _ready() -> void:
 	var wait_column := VBoxContainer.new()
 	wait_column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_wait_overlay.add_child(wait_column)
-	_wait_countdown = _label("", 42, WAIT_COLOR)
+	_wait_countdown = _label("", 50, WAIT_COLOR)
 	_wait_countdown.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	wait_column.add_child(_wait_countdown)
-	var wait_hint := _label("Hold position. Your target appears after the wait.", 17, WAIT_COLOR)
+	var wait_hint := _label("Hold position. Your target appears after the wait.", 20, WAIT_COLOR)
 	wait_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	wait_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	wait_column.add_child(wait_hint)
@@ -159,7 +162,7 @@ func _ready() -> void:
 	status.add_theme_constant_override("separation", 8)
 	status.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.add_child(status)
-	phase_label = _label("", 21, ACCENT)
+	phase_label = _label("", 25, ACCENT)
 	phase_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	status.add_child(phase_label)
 	var action_row := HBoxContainer.new()
@@ -172,8 +175,8 @@ func _ready() -> void:
 	target_row.add_theme_constant_override("separation", 13)
 	target_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	action_row.add_child(target_row)
-	target_swatch = _swatch(target_row, 52)
-	target_name = _label("", 29)
+	target_swatch = _swatch(target_row, 61)
+	target_name = _label("", 34)
 	target_name.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	target_row.add_child(target_name)
 	_target_row = target_row
@@ -188,22 +191,22 @@ func _ready() -> void:
 		item.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_sequence_row.add_child(item)
 		_sequence_steps.append(item)
-		var swatch := _swatch(item, 34)
+		var swatch := _swatch(item, 40)
 		item.set_meta("swatch", swatch)
-		var label := _label("", 19)
+		var label := _label("", 23)
 		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		item.add_child(label)
-		var arrow := _label("→", 20, MUTED)
+		var arrow := _label("→", 24, MUTED)
 		arrow.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		item.add_child(arrow)
-	countdown = _label("", 50)
+	countdown = _label("", 59)
 	countdown.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	action_row.add_child(countdown)
-	_instruction = _label("", 17, MUTED)
+	_instruction = _label("", 20, MUTED)
 	_instruction.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_instruction.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	status.add_child(_instruction)
-	feedback = _label("", 22)
+	feedback = _label("", 26)
 	feedback.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	feedback.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	status.add_child(feedback)
@@ -238,19 +241,20 @@ func update_round(controller: Controller, color: Color, color_name: String) -> v
 	progress.text = "Endless · Round %d" % controller.endless_round if endless else "Level %d · Round %d/%d" % [controller.level, controller.round_in_level, Controller.ROUNDS_PER_LEVEL]
 	_update_score_and_lives(controller)
 	var ready := controller.phase == Controller.Phase.READY
+	var introduction := controller.phase == Controller.Phase.INTRO
 	var round_key := "%d:%d:%d:%d" % [controller.level, controller.round_in_level, controller.mode_level, controller.last_layout_seed]
 	var phase_changed := controller.phase != _previous_phase
 	if ready and (phase_changed or round_key != _previous_round):
-		var mode_key := 0 if controller.sprint_tutorial else controller.mode_level
-		_first_mode = not _seen_modes.has(mode_key)
-		_seen_modes[mode_key] = true
 		_endless_intro = endless and not _endless_announced
 		_endless_announced = _endless_announced or endless
 	_previous_phase = controller.phase
 	_previous_round = round_key
-	intro.visible = ready
+	intro.visible = ready or introduction
+	start_prompt.visible = introduction
+	_ready_mode.visible = introduction or endless
+	_ready_rule.visible = introduction or endless
 	_wait_overlay.visible = controller.phase == Controller.Phase.WAIT
-	status.visible = not ready and not _wait_overlay.visible
+	status.visible = not intro.visible and not _wait_overlay.visible
 	var seconds := ceili(controller.seconds_remaining)
 	var sequence_mode := controller.mode_level == Controller.SEQUENCE_LEVEL
 	var target_visible := controller.phase in [Controller.Phase.MOVE, Controller.Phase.CHECK, Controller.Phase.RESULT]
@@ -268,11 +272,15 @@ func update_round(controller: Controller, color: Color, color_name: String) -> v
 	if _sequence_row.visible:
 		_show_sequence(controller)
 	match controller.phase:
+		Controller.Phase.INTRO:
+			_ready_heading.text = "Level %d" % controller.level
+			_ready_mode.text = _level_name(controller.level)
+			_ready_rule.text = _intro_rule(controller)
 		Controller.Phase.READY:
 			var stage := "Endless Mode · Round %d" % controller.endless_round if _endless_intro else progress.text
 			_ready_heading.text = "%s\nGet ready · %ds · %s" % [stage, seconds, "Hold position" if controller.sprint_tutorial else "You can move"]
-			_ready_mode.text = "Sprint Tutorial" if controller.sprint_tutorial else _mode_name(controller.mode_level)
-			_ready_rule.text = _ready_hint(controller, endless or _first_mode)
+			_ready_mode.text = _mode_name(controller.mode_level) if endless else ""
+			_ready_rule.text = _endless_hint(controller) if endless else ""
 		Controller.Phase.MEMORIZE:
 			phase_label.text = "Memorize"
 			_instruction.text = _memory_hint(controller)
@@ -284,7 +292,7 @@ func update_round(controller: Controller, color: Color, color_name: String) -> v
 			phase_label.text = "Target %d of %d" % [controller.completed_steps + 1, controller.target_sequence.size()] if sequence_mode else "Find this color"
 			_instruction.text = "Stand on the target when its countdown ends."
 			if controller.sprint_tutorial:
-				_instruction.text = "Hold %s to reach the far row. Timer starts when you move." % _sprint_key()
+				_instruction.text = "Hold %s · Reach the far row" % _sprint_key()
 			if controller.ring_only:
 				_instruction.text += " Center is empty; follow the outer ring."
 		Controller.Phase.RESULT:
@@ -343,22 +351,46 @@ func _mode_name(mode: int) -> String:
 	return "Single Target"
 
 
-func _ready_hint(controller: Controller, full: bool) -> String:
-	if controller.sprint_tutorial:
-		return "Hold %s to sprint to the far row. The timer starts when you move." % _sprint_key()
-	var hint := "Stand on the target color when the countdown ends." if full else "Memorize, then find the target color."
+func _level_name(level: int) -> String:
+	match level:
+		1: return "Recall or Fall"
+		2: return "Think Fast"
+		Controller.SPRINT_UNLOCK_LEVEL: return "Sprint Across"
+	return _mode_name(level)
+
+
+func _intro_rule(controller: Controller) -> String:
+	match controller.level:
+		1:
+			return "Memorize the tile colors. After the board turns gray, stand on the color shown on screen when the countdown ends."
+		2:
+			return "The board is now 4 × 4. You have 2 seconds to memorize and 3 seconds to reach the target."
+		Controller.SPRINT_UNLOCK_LEVEL:
+			return "Hold %s to sprint to the opposite row. The timer starts when you move." % _sprint_key()
+		Controller.FROZEN_LEVEL:
+			return "During memorization you can look around, but cannot move. Movement unlocks when the tiles turn gray."
+		Controller.WAIT_LEVEL:
+			return "After memorization, wait 3 seconds with the target hidden. The target and movement timer appear after the wait."
+		Controller.WARM_LEVEL:
+			return "The four colors are now similar warm shades. Match the exact color shown on screen."
+		Controller.SEQUENCE_LEVEL:
+			return "Find 2 or 3 colors in order. Stand on each target when its own 3-second countdown ends."
+		Controller.RING_LEVEL:
+			return "The center of this 5 × 5 board is empty. Follow the outer ring to reach the target color."
+	return "Memorize the colors, then find the target."
+
+
+func _endless_hint(controller: Controller) -> String:
+	var hint := "Stand on the target color when the countdown ends."
 	match controller.mode_level:
 		Controller.FROZEN_LEVEL:
-			hint = "You can look around while memorizing. Move after the tiles turn gray." if full else "Look only until the tiles turn gray."
+			hint = "You can look around while memorizing. Move after the tiles turn gray."
 		Controller.WAIT_LEVEL:
-			hint = "Memorize, wait 3 seconds, then find your target." if full else "Remember the board through the wait."
+			hint = "Memorize, wait 3 seconds, then find your target."
 		Controller.WARM_LEVEL:
-			hint = "Look closely at four similar shades. Match the exact color." if full else "Watch the subtle differences between shades."
+			hint = "Look closely at four similar shades. Match the exact color."
 		Controller.SEQUENCE_LEVEL:
-			if controller.level > Controller.LAST_LEVEL:
-				hint = "Find 2 or 3 colors in order."
-			else:
-				hint = ("Find %d colors in order. Each target is checked when its timer ends." if full else "Follow %d targets in order.") % controller.sequence_length
+			hint = "Find 2 or 3 colors in order."
 	if controller.ring_only:
 		hint += " Center is empty; follow the outer ring."
 	return hint
@@ -422,19 +454,19 @@ func _fit_card() -> void:
 func _layout() -> void:
 	var width := maxf(_root.size.x, 320.0)
 	var card_width := minf(740.0, width - 40.0)
-	_card.position = Vector2((width - card_width) * 0.5, 104)
+	_card.position = Vector2((width - card_width) * 0.5, 128)
 	_card.custom_minimum_size.x = card_width
 	_card.size = Vector2(card_width, 0)
-	_ready_rule.custom_minimum_size.x = card_width - 40.0
+	_ready_overlay.get_child(0).custom_minimum_size.x = card_width - 40.0
 	_wait_overlay.get_child(0).custom_minimum_size.x = card_width - 40.0
 	var compact := width < 760.0
 	progress.add_theme_font_size_override("font_size", 17 if compact else 21)
 	score_label.add_theme_font_size_override("font_size", 18 if compact else 22)
-	countdown.add_theme_font_size_override("font_size", 38 if compact else 50)
+	countdown.add_theme_font_size_override("font_size", 45 if compact else 59)
 	for item in _sequence_steps:
-		item.get_child(1).add_theme_font_size_override("font_size", 15 if compact else 19)
+		item.get_child(1).add_theme_font_size_override("font_size", 18 if compact else 23)
 		var border := item.get_child(0) as PanelContainer
-		border.custom_minimum_size = Vector2(28, 28) if compact else Vector2(34, 34)
+		border.custom_minimum_size = Vector2(33, 33) if compact else Vector2(40, 40)
 
 
 func _swatch(parent: Control, side: float) -> ColorRect:
@@ -453,12 +485,8 @@ func _swatch(parent: Control, side: float) -> ColorRect:
 	return swatch
 
 
-func _panel_style() -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.045, 0.075, 0.12, 0.88)
-	style.border_color = Color(0.74, 0.81, 0.87, 0.25)
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(12)
+func _panel_style() -> StyleBoxEmpty:
+	var style := StyleBoxEmpty.new()
 	style.content_margin_left = 20
 	style.content_margin_right = 20
 	style.content_margin_top = 14
@@ -471,6 +499,8 @@ func _label(text: String, font_size: int, color: Color = INK) -> Label:
 	label.text = text
 	label.add_theme_font_size_override("font_size", font_size)
 	label.add_theme_color_override("font_color", color)
+	label.add_theme_color_override("font_outline_color", Color(0.025, 0.04, 0.07, 0.95))
+	label.add_theme_constant_override("outline_size", 2)
 	label.add_theme_color_override("font_shadow_color", Color(0.025, 0.04, 0.07, 0.9))
 	label.add_theme_constant_override("shadow_offset_x", 1)
 	label.add_theme_constant_override("shadow_offset_y", 2)

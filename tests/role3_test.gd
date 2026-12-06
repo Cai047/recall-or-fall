@@ -154,6 +154,7 @@ func _test_lookup(arena: SkyArena, round_node: RoundController) -> void:
 	for side in range(3, 6):
 		round_node.grid_size = side
 		round_node.restart_round()
+		round_node.confirm_level_intro()
 		var expected := Generator.generate(side, palette, 3, 31)
 		_check(expected == round_node.tile_color_ids, "READY generates requested %dx%d replay." % [side, side])
 		arena.set_colors_visible(false)
