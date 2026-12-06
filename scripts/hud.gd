@@ -3,6 +3,7 @@ extends CanvasLayer
 const Controller = preload("res://scripts/round_controller.gd")
 const Result = Controller.Result
 const INK := Color("edf4fa")
+const TITLE_FONT_SIZE := 33
 const MUTED := Color("bdcfd7")
 const ACCENT := Color("f5d28c")
 const CHECKED := Color("adf0cf")
@@ -148,7 +149,7 @@ func _ready() -> void:
 	_ready_overlay.add_child(ready_column)
 	_ready_heading = _label("", 21, ACCENT)
 	_ready_heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_ready_mode = _label("", 33)
+	_ready_mode = _label("", TITLE_FONT_SIZE)
 	_ready_rule = _label("", 21, MUTED)
 	_ready_rule.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	for label in [_ready_heading, _ready_mode, _ready_rule]:
@@ -260,7 +261,12 @@ func update_capture_hint(_captured: bool) -> void:
 
 func update_round(controller: Controller, color: Color, color_name: String) -> void:
 	var endless := controller.level > Controller.LAST_LEVEL
-	progress.text = "Endless · Round %d" % controller.endless_round if endless else "Level %d · Round %d/%d" % [controller.level, controller.round_in_level, Controller.ROUNDS_PER_LEVEL]
+	if controller.sprint_tutorial:
+		progress.text = "Sprint Tutorial"
+	elif endless:
+		progress.text = "Endless · Round %d" % controller.endless_round
+	else:
+		progress.text = "Level %d · Round %d/%d" % [controller.level, controller.round_in_level, Controller.ROUNDS_PER_LEVEL]
 	_update_score_and_lives(controller)
 	var ready := controller.phase == Controller.Phase.READY
 	var introduction := controller.phase == Controller.Phase.INTRO
@@ -288,8 +294,15 @@ func update_round(controller: Controller, color: Color, color_name: String) -> v
 	feedback.hide()
 	phase_label.show()
 	_shift_arrow.visible = controller.phase == Controller.Phase.SHIFT
-	if phase_changed:
-		phase_label.add_theme_font_size_override("font_size", 36 if _shift_arrow.visible else 25)
+	var unlock_title := controller.sprint_tutorial and controller.phase == Controller.Phase.MOVE and controller.move_elapsed == 0.0
+	var phase_size := 36 if _shift_arrow.visible else 25
+	if unlock_title:
+		phase_size = TITLE_FONT_SIZE
+	var phase_color := INK if unlock_title else ACCENT
+	if phase_label.get_theme_font_size("font_size") != phase_size:
+		phase_label.add_theme_font_size_override("font_size", phase_size)
+	if phase_label.get_theme_color("font_color") != phase_color:
+		phase_label.add_theme_color_override("font_color", phase_color)
 	_instruction.text = ""
 	if target_row.visible:
 		target_swatch.color = color
@@ -324,16 +337,22 @@ func update_round(controller: Controller, color: Color, color_name: String) -> v
 			phase_label.text = "Target %d of %d" % [controller.completed_steps + 1, controller.target_sequence.size()] if sequence_mode else "Find this color"
 			_instruction.text = "Stand on the target when its countdown ends."
 			if controller.sprint_tutorial:
-				phase_label.text = "Hold %s to sprint to the %s tiles." % [_sprint_key(), color_name.to_lower()]
-				_instruction.text = ""
-				target_row.hide()
 				countdown.visible = controller.move_elapsed > 0.0
+				var sprint_hint := "Hold %s to sprint to the %s tiles." % [_sprint_key(), color_name.to_lower()]
+				phase_label.text = sprint_hint if countdown.visible else "Sprint Unlocked"
+				_instruction.text = "" if countdown.visible else sprint_hint
+				target_row.hide()
 			if controller.ring_only:
 				_instruction.text += " Center is empty; follow the outer ring."
 		Controller.Phase.RESULT:
 			feedback.show()
 			phase_label.hide()
-			if controller.result.passed:
+			if controller.sprint_tutorial:
+				target_row.hide()
+				feedback.text = "Practice complete" if controller.result.passed else _failure_message(controller.result.reason)
+				feedback.add_theme_color_override("font_color", CHECKED if controller.result.passed else FAILURE)
+				_instruction.text = "Level 3 starts in %ds" % seconds if controller.result.passed else "Free retry · Starting again…"
+			elif controller.result.passed:
 				feedback.text = "Round clear · +1 life" if controller.result.life_restored else "Round clear"
 				feedback.add_theme_color_override("font_color", CHECKED)
 				_instruction.text = "Next round in %ds" % seconds
@@ -400,7 +419,7 @@ func _level_name(level: int) -> String:
 	match level:
 		1: return "Recall or Fall"
 		2: return "Think Fast"
-		Controller.SPRINT_UNLOCK_LEVEL: return "Sprint Across"
+		Controller.SPRINT_UNLOCK_LEVEL: return "Four Colors"
 	return _mode_name(level)
 
 
@@ -411,7 +430,7 @@ func _intro_rule(controller: Controller) -> String:
 		2:
 			return "The board is now 4 × 4. You have 2 seconds to memorize and 3 seconds to reach the target."
 		Controller.SPRINT_UNLOCK_LEVEL:
-			return "Hold %s to sprint to the opposite row. The timer starts when you move." % _sprint_key()
+			return "You have 3 seconds to memorize four colors, then 3 seconds to reach the target."
 		Controller.FROZEN_LEVEL:
 			return "During memorization you can look around, but cannot move. Movement unlocks when the tiles turn gray."
 		Controller.WAIT_LEVEL:

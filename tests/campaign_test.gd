@@ -59,6 +59,8 @@ func _run() -> void:
 	controller.restart_round()
 	var expected_score := 0
 	for level in range(1, 10):
+		if level == RoundController.SPRINT_UNLOCK_LEVEL:
+			await _play_sprint_tutorial()
 		for round_number in range(1, 4):
 			var mode := controller.mode_level
 			_check(mode == level if level <= 8 else mode in range(4, 9), "mode for level %d" % level)
@@ -75,24 +77,21 @@ func _run() -> void:
 					"failing a recovery round costs one life and no points")
 				controller._process(controller.fall_retry_seconds)
 			var expected_lives := controller.lives
-			if level == 3 and round_number == 1:
-				await _play_sprint_tutorial()
-			else:
+			_enter_move(mode)
+			if level == 7 and round_number in [1, 3]:
+				# Miss target two in both the two-step round and the three-step round.
+				await _play_sequence(1)
+				expected_lives -= 1
+				await _wait_for_fall_and_retry()
+				_check(controller.lives == (2 if round_number == 1 else 1) and controller.score == expected_score,
+					"one life spent and no partial score for an incorrect sequence")
+				_check(controller.level == level and controller.round_in_level == round_number, "a loss retries the same round")
 				_enter_move(mode)
-				if level == 7 and round_number in [1, 3]:
-					# Miss target two in both the two-step round and the three-step round.
-					await _play_sequence(1)
-					expected_lives -= 1
-					await _wait_for_fall_and_retry()
-					_check(controller.lives == (2 if round_number == 1 else 1) and controller.score == expected_score,
-						"one life spent and no partial score for an incorrect sequence")
-					_check(controller.level == level and controller.round_in_level == round_number, "a loss retries the same round")
-					_enter_move(mode)
-				if mode == 7:
-					await _play_sequence()
-				else:
-					await _stand_on(_find_tile(controller.target_color_id, true))
-					controller._process(controller.move_seconds)
+			if mode == 7:
+				await _play_sequence()
+			else:
+				await _stand_on(_find_tile(controller.target_color_id, true))
+				controller._process(controller.move_seconds)
 			expected_score += POINTS[round_number - 1]
 			if round_number == 3 and level in [2, 4, 6]:
 				expected_lives = mini(3, expected_lives + 1)
@@ -525,10 +524,10 @@ func _check_ready_prompt() -> void:
 func _play_sprint_tutorial() -> void:
 	var initial_lives := controller.lives
 	var initial_score := controller.score
+	_check(initial_score == 200, "sprint practice starts after all six rounds of levels one and two")
 	for use_sprint: bool in [false, true]:
 		if not _check(controller.sprint_tutorial and controller.phase == RoundController.Phase.MOVE
-				and controller.level == 3 and controller.round_in_level == 1 and arena.grid_size == 5,
-				"the sprint lesson starts and retries on a five-by-five board in level three, round one"):
+				and arena.grid_size == 5, "the sprint interlude starts and retries on its five-by-five board"):
 			return
 		var spawn_cell := Vector2i(2, 4)
 		var far_color := arena.get_tile_color_id(Vector2i.ZERO)
@@ -564,15 +563,25 @@ func _play_sprint_tutorial() -> void:
 		if not _check(controller.result != null, "the lesson resolves after physically crossing toward the target"):
 			return
 		if use_sprint:
-			_check(controller.result.passed and controller.result.selected_tile.y == 0,
-				"holding Shift reaches the target before the deadline")
+			_check(controller.result.passed and controller.result.selected_tile.y == 0
+				and controller.result.move_elapsed > 0.0 and controller.result.move_elapsed < time_limit,
+				"holding Shift completes practice upon reaching cyan before the deadline")
+			_check(controller.score == initial_score and controller.lives == initial_lives, "completing sprint practice leaves campaign score and lives intact")
 		else:
 			_check(controller.result.reason == RoundController.Result.Reason.WRONG_COLOR
-				and controller.result.selected_tile.y > 0 and controller.lives == initial_lives - 1
-				and controller.score == initial_score, "running without Shift falls short, costs one life and gives no points")
+				and controller.result.selected_tile.y > 0 and controller.lives == initial_lives
+				and controller.score == initial_score, "falling short of cyan gives a free practice retry")
 			await _wait_for_fall_and_retry()
-			# The later sequence and game-over checks exercise all three campaign lives.
-			controller.lives = initial_lives
+			for attempt in initial_lives:
+				controller._on_player_fell()
+				controller._process(controller.fall_retry_seconds)
+			_check(controller.sprint_tutorial and controller.phase == RoundController.Phase.MOVE
+				and controller.score == initial_score and controller.lives == initial_lives,
+				"repeated practice falls never cause a game over, advance a round, or reduce score")
+	controller._process(controller.seconds_remaining)
+	_check(not controller.sprint_tutorial and controller.phase == RoundController.Phase.INTRO
+		and controller.level == 3 and controller.round_in_level == 1 and player.sprint_unlocked,
+		"clearing practice introduces the first of three real level-three memory rounds with sprint unlocked")
 
 
 func _enter_move(mode: int, try_new_start := true) -> void:

@@ -258,7 +258,7 @@ func apply_preferences() -> void:
 			game.refresh_controls()
 
 func _record_round(result: RoundController.Result) -> void:
-	if not session_active or result == _seen_result:
+	if not session_active or round_controller.sprint_tutorial or result == _seen_result:
 		return
 	_seen_result = result
 	if result.passed:
@@ -294,16 +294,16 @@ func _finish_run(finished_controller: RoundController) -> void:
 		show_menu("results")
 
 func _stats_text() -> String:
-	var progress := "Endless · Round %d" % round_controller.endless_round if round_controller.level > RoundController.LAST_LEVEL else "Level %d · Round %d/%d" % [round_controller.level, round_controller.round_in_level, RoundController.ROUNDS_PER_LEVEL]
+	var progress: String = game.get_node("HUD").progress.text
 	var heading := progress if page == "results" else "Score %d  ·  %d lives left\n%s" % [round_controller.score, round_controller.lives, progress]
 	return "%s\nCleared  %d     Failed attempts  %d     Time  %d:%02d\nBest score  %d     Best streak  %d" % [heading, cleared, failures, int(elapsed) / 60, int(elapsed) % 60, preferences.best_score, preferences.best_streak]
 
 func _process(delta: float) -> void:
-	if page == "play" and session_active and round_controller.phase != RoundController.Phase.INTRO:
+	if page == "play" and session_active and not round_controller.sprint_tutorial and round_controller.phase != RoundController.Phase.INTRO:
 		elapsed += delta
 	debug.visible = debug.visible and page == "play" and not in_tutorial
 	if debug.visible and round_controller != null:
-		debug.text = "%s  %.2fs  |  Round %d  |  %dx%d\nBoard %s  |  target %d  |  tile %s\nInput %s  |  mouse %s  |  %.0f FPS" % [RoundController.Phase.keys()[round_controller.phase], round_controller.seconds_remaining, round_controller.level, round_controller.grid_size, round_controller.grid_size, round_controller.get_board_replay_code(), round_controller.target_color_id, str(game.get_node("Arena").get_tile_at_position(player.global_position)), str(player.controls_enabled), str(player.mouse_captured), Engine.get_frames_per_second()]
+		debug.text = "%s  %.2fs  |  %s  |  %dx%d\nBoard %s  |  target %d  |  tile %s\nInput %s  |  mouse %s  |  %.0f FPS" % [RoundController.Phase.keys()[round_controller.phase], round_controller.seconds_remaining, game.get_node("HUD").progress.text, round_controller.grid_size, round_controller.grid_size, round_controller.get_board_replay_code(), round_controller.target_color_id, str(game.get_node("Arena").get_tile_at_position(player.global_position)), str(player.controls_enabled), str(player.mouse_captured), Engine.get_frames_per_second()]
 
 func _input(event: InputEvent) -> void:
 	if not event is InputEventKey or not event.pressed or event.echo:

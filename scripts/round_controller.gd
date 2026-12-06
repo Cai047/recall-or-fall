@@ -118,7 +118,6 @@ var _initial_replay: BoardReplay
 var _endless_sequence_length := 0
 var _fall_retry_remaining := -1.0
 var _failure_fall_remaining := -1.0
-var _skip_sprint_tutorial := false
 var _ring_only := false
 var ring_decoy_id := -1
 var shifting_ring := false
@@ -158,6 +157,7 @@ func initialize(arena: SkyArena, player: RecallPlayer, hud: CanvasLayer) -> void
 		level = _initial_replay.level
 		mode_level = _initial_replay.mode_level
 		round_in_level = _initial_replay.round_in_level
+		sprint_tutorial = _initial_replay.sprint_tutorial
 		_endless_sequence_length = _initial_replay.sequence_length
 	_configure_level()
 	_on_capture_changed(_player.mouse_captured)
@@ -239,6 +239,7 @@ func continue_from_checkpoint() -> bool:
 	level = checkpoint_level
 	mode_level = level
 	round_in_level = 1
+	sprint_tutorial = false
 	lives = STARTING_LIVES
 	score = checkpoint_score
 	_configure_level()
@@ -255,7 +256,7 @@ func restart_round() -> void:
 		score = 0
 		checkpoint_level = 0
 		checkpoint_score = 0
-		_skip_sprint_tutorial = false
+		sprint_tutorial = false
 		_ring_only = false
 		_endless_sequence_length = 0
 		_introduced_levels.clear()
@@ -273,6 +274,11 @@ func next_round() -> void:
 
 
 func _advance_round() -> void:
+	if sprint_tutorial:
+		# Practice uses its own board. Resume at the first scored round of level 3.
+		sprint_tutorial = false
+		_configure_level()
+		return
 	if _ring_only and mode_level != RING_LEVEL:
 		_configure_level()
 	if round_in_level < ROUNDS_PER_LEVEL:
@@ -280,11 +286,12 @@ func _advance_round() -> void:
 	else:
 		level += 1
 		round_in_level = 1
+		sprint_tutorial = level == SPRINT_UNLOCK_LEVEL
 	if level > LAST_LEVEL:
 		mode_level = randi_range(FROZEN_LEVEL, LAST_LEVEL)
 		_endless_sequence_length = randi_range(2, 3) if mode_level == SEQUENCE_LEVEL else 0
 		_configure_level()
-	elif round_in_level == 1 or sprint_tutorial:
+	elif round_in_level == 1:
 		mode_level = level
 		_configure_level()
 
@@ -337,9 +344,12 @@ func _process(delta: float) -> void:
 			_change_phase(Phase.MOVE)
 			return
 		Phase.MOVE:
-			if sprint_tutorial and move_elapsed == 0.0:
-				var horizontal_velocity := Vector2(_player.velocity.x, _player.velocity.z)
-				if horizontal_velocity.is_zero_approx():
+			if sprint_tutorial:
+				var tile := _arena.get_tile_at_position(_player.global_position)
+				if _player.is_on_floor() and color_id_at(tile) == target_color_id:
+					_finish_round(Result.Reason.CORRECT, tile)
+					return
+				if move_elapsed == 0.0 and Vector2(_player.velocity.x, _player.velocity.z).is_zero_approx():
 					return
 			move_elapsed += minf(delta, seconds_remaining)
 			seconds_remaining = maxf(0.0, seconds_remaining - delta)
@@ -489,7 +499,6 @@ func _generate_layout() -> void:
 	var palette := _arena.get_color_ids()
 	color_count = clampi(color_count, 1, palette.size())
 	last_layout_seed = replay_layout_seed if replay_layout_seed >= 0 else _layout_seeds.randi()
-	sprint_tutorial = level == SPRINT_UNLOCK_LEVEL and round_in_level == 1 and not _skip_sprint_tutorial
 	ring_decoy_id = SkyArena.WHITE_TILE_ID if mode_level == RING_LEVEL else -1
 	shifting_ring = mode_level == RING_LEVEL
 	variable_ring_shift = shifting_ring
@@ -503,9 +512,6 @@ func _generate_layout() -> void:
 		shifting_ring = _initial_replay.shifting_ring
 		variable_ring_shift = _initial_replay.variable_ring_shift
 		physical_ring_shift = _initial_replay.physical_ring_shift
-		# Keep ordinary replays of level 3 round 1 on their recorded board.
-		_skip_sprint_tutorial = sprint_tutorial and not _initial_replay.sprint_tutorial
-		sprint_tutorial = _initial_replay.sprint_tutorial
 		_initial_replay = null
 	_arena.warm_palette = mode_level == WARM_LEVEL
 	if sprint_tutorial:
@@ -555,13 +561,14 @@ func _finish_round(reason: Result.Reason, tile: Vector2i = Vector2i(-1, -1)) -> 
 	result.reason = reason
 	result.memorize_elapsed = memorize_elapsed
 	result.move_elapsed = move_elapsed
-	if result.passed:
-		score += POINTS_PER_ROUND[round_in_level - 1]
-		if round_in_level == ROUNDS_PER_LEVEL and level in HEAL_AFTER_LEVELS and lives < STARTING_LIVES:
-			lives += 1
-			result.life_restored = true
-	else:
-		lives -= 1
+	if not sprint_tutorial:
+		if result.passed:
+			score += POINTS_PER_ROUND[round_in_level - 1]
+			if round_in_level == ROUNDS_PER_LEVEL and level in HEAL_AFTER_LEVELS and lives < STARTING_LIVES:
+				lives += 1
+				result.life_restored = true
+		else:
+			lives -= 1
 	_change_phase(Phase.RESULT)
 
 

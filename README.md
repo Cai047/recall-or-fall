@@ -4,7 +4,7 @@ A third-person color-memory game for Godot 4.7.2. Open `project.godot` and run t
 
 ## Playing
 
-Move with WASD or the arrow keys, look with the mouse, and hold Shift to sprint after Level 3 unlocks it. Esc opens pause. Controls, mouse sensitivity, music, effects and graphics quality are adjustable in Settings. There is no jump action. R can continue after a successful round; failures retry automatically while lives remain.
+Move with WASD or the arrow keys, look with the mouse, and hold Shift to sprint once you clear Level 2. Esc opens pause. Controls, mouse sensitivity, music, effects and graphics quality are adjustable in Settings. There is no jump action. R can continue after a successful round; failures retry automatically while lives remain.
 
 Each level has three rounds worth 30, 30 and 40 points. You start with three shared lives. Finishing Level 2, 4 or 6 restores one life, up to three. When the countdown ends, you must be standing on the right tile. You earn points when you complete the whole round.
 
@@ -12,7 +12,7 @@ Each level has three rounds worth 30, 30 and 40 points. You start with three sha
 | --- | --- |
 | 1 | 3×3 board, three colors; 5 seconds to memorize and 5 to move. |
 | 2 | 4×4 board, three colors; 2 seconds to memorize and 3 to move. |
-| 3 | First round teaches sprinting to the far row; its timer starts when movement begins. Later rounds use four colors, 3 seconds to memorize and 3 to move. |
+| 3 | Four colors on a 4×4 board. All three rounds give you 3 seconds to memorize and 3 to reach the target. |
 | 4 | Frozen Memory: look around during memorization; movement unlocks after the tiles turn gray. |
 | 5 | Delayed Recall: memorize, wait 3 seconds without seeing a target, then move. |
 | 6 | Close Shades: distinguish four similar warm colors. |
@@ -20,9 +20,9 @@ Each level has three rounds worth 30, 30 and 40 points. You start with three sha
 | 8 | Memorize the colors around the 5×5 ring. Half of the tiles are white decoys. When the colors disappear, follow the arrow clockwise by 1–4 tiles, counting white tiles too. Then move to the target color’s new spot. |
 | Endless | After Level 8, each round draws one rule from Levels 4–8, including the shifting ring. Lives and score carry over. Your last life ends the run. |
 
-The first round of each campaign level, except the sprint lesson, opens a level introduction. Read the rule, then press Space to start: the character stays still, board colors and targets stay hidden, and no countdown or active run time passes while reading. Space is reserved for this confirmation. Each introduction appears once per level per run; rounds 2–3 and failed-attempt retries continue automatically.
+After Level 2, the Sprint Tutorial lets you practice reaching the cyan row. Its countdown starts when you move. Take as many tries as you need. Your lives, score and run statistics carry over from Level 2. Clearing practice opens Level 3, Round 1.
 
-After confirmation, normal preparation lasts its full 2 seconds with movement available. Level 3's sprint lesson begins immediately with a single hint showing the configured sprint key. It skips the introduction and preparation, reveals the board and allows movement; its countdown appears and starts only when the character moves. Retrying the lesson uses the same immediate start. Endless preparation lasts 4 seconds to read the sampled rule and always begins automatically, without Space confirmation. The HUD identifies movement restrictions, target order, remaining time, lives and score. Losing the final life opens Run Summary after the fall feedback.
+The first round of each campaign level opens a level introduction. Read the rule, then press Space to start. The character stays still and the board stays hidden while you read. You then have 2 seconds to prepare and can move. Later rounds and retries begin automatically. Endless preparation lasts 4 seconds to read the sampled rule and also begins automatically. The HUD identifies movement restrictions, target order, remaining time, lives and score. Losing the final life opens Run Summary after the fall feedback.
 
 Starting Level 4 or 7 saves a checkpoint for the current run. If you run out of lives during the campaign, Run Summary lets you continue from your latest checkpoint with three lives and the score you had when you reached it. **Play again** starts a fresh run and keeps your settings and best score.
 

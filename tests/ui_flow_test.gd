@@ -332,6 +332,19 @@ func _test_checkpoint_menu() -> void:
 	controller.set_process(false)
 	# Complete three levels, then earn another 60 points after the Level 4 checkpoint.
 	for cleared_round in 11:
+		if cleared_round == 6:
+			_check(controller.sprint_tutorial and app.cleared == 6 and controller.score == 200,
+				"Finishing Level 2 opens the sprint interlude after six scored rounds.")
+			var elapsed_before := app.elapsed
+			await _stand_on_target()
+			controller._process(0.01)
+			_check(controller.result != null and controller.result.passed
+				and is_zero_approx(controller.move_elapsed) and app.elapsed == elapsed_before,
+				"Grounded contact with cyan completes practice immediately and excludes practice time from run statistics.")
+			controller.restart_round()
+			_check(controller.phase == RoundController.Phase.INTRO and controller.round_in_level == 1
+				and app.cleared == 6 and app.streak == 6 and controller.score == 200,
+				"Level 3 starts at round one with the same score and streak after the interlude.")
 		controller.confirm_level_intro()
 		controller._finish_round(RoundController.Result.Reason.CORRECT)
 		controller.restart_round()

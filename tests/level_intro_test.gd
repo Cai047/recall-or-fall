@@ -63,30 +63,29 @@ func _test_campaign_introductions() -> void:
 	var controller := app.round_controller
 	for level in range(1, RoundController.LAST_LEVEL + 1):
 		var hud := app.game.get_node("HUD")
-		if level == 3:
+		if level == RoundController.SPRINT_UNLOCK_LEVEL:
 			await _test_sprint_entry()
-		else:
-			_check(controller.level == level and controller.round_in_level == 1 and controller.phase == RoundController.Phase.INTRO, "Level %d first round awaits a level introduction." % level)
-			_check(hud.intro.visible and hud.start_prompt.visible and hud.start_prompt.text == "Press Space to start", "Level %d displays the explicit Space confirmation prompt." % level)
-			_check(hud.get("_ready_heading").text.contains(str(level)) and not hud.get("_ready_mode").text.is_empty() and not hud.get("_ready_rule").text.is_empty(), "Level %d introduction names the level and explains its rule." % level)
-			_check(not hud.countdown.visible and not hud.target_row.visible and not hud.get("_sequence_row").visible, "Level %d introduction hides clocks and target answers." % level)
-			var code_before := controller.get_board_replay_code()
-			var position_before: Vector3 = app.player.global_position
-			var spawn_before: Vector3 = app.player.spawn_point
-			controller._process(60.0)
-			_check(controller.phase == RoundController.Phase.INTRO and app.player.global_position.is_equal_approx(position_before), "Level %d reading can continue indefinitely without consuming game time." % level)
-			if level == 1:
-				var rule: String = hud.get("_ready_rule").text.to_lower()
-				_check(rule.contains("memorize") and rule.contains("gray") and rule.contains("countdown ends") and rule.contains("shown on screen"), "The first introduction explains memorizing, gray tiles, the shown target, and the deadline.")
-			_key(KEY_SPACE)
-			await _frames(2)
-			_check(controller.phase == RoundController.Phase.READY and is_equal_approx(controller.seconds_remaining, controller.ready_seconds), "Level %d confirmation begins the complete original ready timer." % level)
-			_check(controller.get_board_replay_code() == code_before and app.player.spawn_point.is_equal_approx(spawn_before), "Level %d confirmation keeps the prepared layout and spawn." % level)
-			_check(not hud.start_prompt.visible and not hud.get("_ready_mode").visible and not hud.get("_ready_rule").visible, "Level %d has no second rule card after confirmation." % level)
-			_check(not controller.confirm_level_intro() and is_equal_approx(controller.seconds_remaining, controller.ready_seconds), "Level %d cannot confirm twice or consume extra time." % level)
-			controller._process(controller.ready_seconds)
-			_check(controller.phase == RoundController.Phase.MEMORIZE, "Level %d resumes its original gameplay phase after preparation." % level)
-			_check(is_equal_approx(controller.seconds_remaining, controller.memorize_seconds), "Level %d receives its full memorization period." % level)
+		_check(controller.level == level and controller.round_in_level == 1 and controller.phase == RoundController.Phase.INTRO, "Level %d first round awaits a level introduction." % level)
+		_check(hud.intro.visible and hud.start_prompt.visible and hud.start_prompt.text == "Press Space to start", "Level %d displays the explicit Space confirmation prompt." % level)
+		_check(hud.get("_ready_heading").text.contains(str(level)) and not hud.get("_ready_mode").text.is_empty() and not hud.get("_ready_rule").text.is_empty(), "Level %d introduction names the level and explains its rule." % level)
+		_check(not hud.countdown.visible and not hud.target_row.visible and not hud.get("_sequence_row").visible, "Level %d introduction hides clocks and target answers." % level)
+		var code_before := controller.get_board_replay_code()
+		var position_before: Vector3 = app.player.global_position
+		var spawn_before: Vector3 = app.player.spawn_point
+		controller._process(60.0)
+		_check(controller.phase == RoundController.Phase.INTRO and app.player.global_position.is_equal_approx(position_before), "Level %d reading can continue indefinitely without consuming game time." % level)
+		if level == 1:
+			var rule: String = hud.get("_ready_rule").text.to_lower()
+			_check(rule.contains("memorize") and rule.contains("gray") and rule.contains("countdown ends") and rule.contains("shown on screen"), "The first introduction explains memorizing, gray tiles, the shown target, and the deadline.")
+		_key(KEY_SPACE)
+		await _frames(2)
+		_check(controller.phase == RoundController.Phase.READY and is_equal_approx(controller.seconds_remaining, controller.ready_seconds), "Level %d confirmation begins the complete original ready timer." % level)
+		_check(controller.get_board_replay_code() == code_before and app.player.spawn_point.is_equal_approx(spawn_before), "Level %d confirmation keeps the prepared layout and spawn." % level)
+		_check(not hud.start_prompt.visible and not hud.get("_ready_mode").visible and not hud.get("_ready_rule").visible, "Level %d has no second rule card after confirmation." % level)
+		_check(not controller.confirm_level_intro() and is_equal_approx(controller.seconds_remaining, controller.ready_seconds), "Level %d cannot confirm twice or consume extra time." % level)
+		controller._process(controller.ready_seconds)
+		_check(controller.phase == RoundController.Phase.MEMORIZE, "Level %d resumes its original gameplay phase after preparation." % level)
+		_check(is_equal_approx(controller.seconds_remaining, controller.memorize_seconds), "Level %d receives its full memorization period." % level)
 		if level in [1, 8]:
 			controller.lives = 3
 			controller._on_player_fell()
@@ -95,6 +94,10 @@ func _test_campaign_introductions() -> void:
 		for round_index in range(1, 4):
 			if round_index > 1:
 				_check(controller.round_in_level == round_index and controller.phase == RoundController.Phase.READY and not hud.start_prompt.visible, "Level %d round %d continues automatically." % [level, round_index])
+			if level == RoundController.SPRINT_UNLOCK_LEVEL:
+				_check(not controller.sprint_tutorial and controller.grid_size == 4 and controller.color_count == 4
+					and hud.progress.text == "Level 3 · Round %d/3" % round_index,
+					"Level 3 has a numbered four-color round %d after the separate lesson." % round_index)
 			controller._finish_round(RoundController.Result.Reason.CORRECT)
 			if round_index == 3 and level < RoundController.LAST_LEVEL:
 				_event(KEY_SPACE, true)
@@ -111,10 +114,17 @@ func _test_sprint_entry() -> void:
 	var controller := app.round_controller
 	var player := app.player
 	var hud := app.game.get_node("HUD")
+	var instruction: Label = hud.get("_instruction")
+	var level_title: Label = hud.get("_ready_mode")
 	_check(controller.level == 3 and controller.round_in_level == 1 and controller.sprint_tutorial and controller.phase == RoundController.Phase.MOVE, "The sprint lesson enters MOVE directly without introduction or preparation.")
 	_check(player.controls_enabled and player.is_physics_processing() and player.sprint_unlocked and controller.colors_visible, "Sprint entry immediately enables movement and shows the board.")
 	_check(not hud.intro.visible and not hud.start_prompt.visible and not hud.target_row.visible and not hud.get("_sequence_row").visible, "Sprint entry has no Space prompt, second teaching card or color target.")
-	_check(hud.phase_label.visible and hud.phase_label.text == "Hold Shift to sprint to the cyan tiles." and not hud.get("_instruction").visible and not hud.countdown.visible, "Idle sprint entry explicitly names the cyan tiles and the Shift key.")
+	_check(hud.progress.visible and hud.progress.text == "Sprint Tutorial", "The progress HUD identifies the sprint tutorial.")
+	_check(hud.phase_label.visible and hud.phase_label.text == "Sprint Unlocked", "Entering the idle lesson announces the sprint unlock.")
+	_check(hud.phase_label.get_theme_font_size("font_size") == level_title.get_theme_font_size("font_size")
+		and hud.phase_label.get_theme_color("font_color") == level_title.get_theme_color("font_color"),
+		"The idle sprint unlock uses the same size and color as the Four Colors level title.")
+	_check(instruction.visible and instruction.text == "Hold Shift to sprint to the cyan tiles." and not hud.countdown.visible, "Idle sprint entry explains the Shift key and cyan destination before the timer starts.")
 	var time_limit := controller.seconds_remaining
 	await _frames(30)
 	controller._process(60.0)
@@ -132,7 +142,7 @@ func _test_sprint_entry() -> void:
 	app.resume_game()
 	controller.set_process(false)
 	await _frames(2)
-	_check(hud.phase_label.text == "Hold V to sprint to the cyan tiles." and not hud.countdown.visible, "Resuming an idle sprint lesson updates its rebound key while retaining the cyan target.")
+	_check(instruction.visible and instruction.text == "Hold V to sprint to the cyan tiles." and not hud.countdown.visible, "Resuming an idle sprint lesson updates its rebound key while retaining the cyan target.")
 	_key(KEY_SPACE)
 	await _frames(2)
 	_check(controller.phase == RoundController.Phase.MOVE and is_equal_approx(controller.seconds_remaining, time_limit) and not controller.confirm_level_intro(), "Space is unnecessary and cannot start the idle sprint clock.")
@@ -145,7 +155,10 @@ func _test_sprint_entry() -> void:
 	Input.action_release("move_forward")
 	_event(KEY_V, false)
 	_check(player.global_position.distance_to(before_move) > 0.05 and controller.move_elapsed > 0.0 and controller.seconds_remaining < time_limit, "Actual forward movement starts the sprint deadline immediately.")
-	_check(hud.countdown.visible and not hud.target_row.visible and hud.phase_label.text.contains("Hold V"), "After movement, the short sprint instruction stays beside the live countdown.")
+	_check(hud.countdown.visible and not hud.target_row.visible and not instruction.visible and hud.phase_label.text == "Hold V to sprint to the cyan tiles.", "After movement, the short sprint instruction stays beside the live countdown.")
+	_check(hud.phase_label.get_theme_font_size("font_size") == 25
+		and hud.phase_label.get_theme_color("font_color") == hud.ACCENT,
+		"The active sprint instruction restores the regular phase cue size and accent color.")
 	app.show_menu("pause")
 	var paused_remaining := controller.seconds_remaining
 	var paused_position := player.global_position
@@ -156,11 +169,23 @@ func _test_sprint_entry() -> void:
 	controller._process(0.1)
 	_check(controller.seconds_remaining < paused_remaining and controller.phase == RoundController.Phase.MOVE and player.controls_enabled, "Resuming the sprint lesson continues its existing deadline and movement.")
 	var lives_before := controller.lives
+	var score_before := controller.score
+	var cleared_before := app.cleared
+	var failures_before := app.failures
+	var streak_before := app.streak
 	controller._on_player_fell()
 	controller._process(controller.fall_retry_seconds)
-	_check(controller.phase == RoundController.Phase.MOVE and controller.round_in_level == 1 and controller.lives == lives_before - 1 and player.controls_enabled and player.is_physics_processing(), "A sprint failure retries directly into movement without Space or a preparation delay.")
+	_check(controller.phase == RoundController.Phase.MOVE and controller.round_in_level == 1 and controller.lives == lives_before and player.controls_enabled and player.is_physics_processing(), "A sprint failure preserves lives and retries directly into movement.")
 	controller._process(60.0)
 	_check(is_equal_approx(controller.seconds_remaining, time_limit) and is_zero_approx(controller.move_elapsed) and not hud.countdown.visible, "A sprint retry resets and holds the full deadline until new movement.")
+
+	controller._finish_round(RoundController.Result.Reason.CORRECT)
+	_check(controller.score == score_before and controller.lives == lives_before
+		and app.cleared == cleared_before and app.failures == failures_before and app.streak == streak_before,
+		"Retrying and completing sprint practice preserves campaign score, lives and session counters.")
+	controller._process(controller.seconds_remaining)
+	_check(not controller.sprint_tutorial and controller.level == 3 and controller.round_in_level == 1
+		and controller.phase == RoundController.Phase.INTRO, "Sprint practice leads to the regular Level 3 introduction.")
 
 func _test_endless_and_replay() -> void:
 	var controller := app.round_controller
