@@ -11,7 +11,7 @@ const FROZEN_LEVEL := 4
 const WAIT_LEVEL := 5
 const WARM_LEVEL := 6
 const SEQUENCE_LEVEL := 7
-const RING_LEVEL := BoardReplay.RING_LEVEL
+const RING_LEVEL := 8
 const LAST_LEVEL := RING_LEVEL
 const ENDLESS_HINT_EXTRA_SECONDS := 2.0
 const WAIT_SECONDS := 3.0
@@ -118,7 +118,6 @@ var _endless_sequence_length := 0
 var _fall_retry_remaining := -1.0
 var _skip_sprint_tutorial := false
 var _ring_only := false
-var _ring_layout_version := BoardGenerator.RING_LAYOUT_RANDOM
 var _routes_by_start := {}
 var _arena: SkyArena
 var _player: RecallPlayer
@@ -142,7 +141,6 @@ func initialize(arena: SkyArena, player: RecallPlayer, hud: CanvasLayer) -> void
 	if _initial_replay != null:
 		level = _initial_replay.level
 		mode_level = _initial_replay.mode_level
-		combo_variations = _initial_replay.combo_variations
 		round_in_level = _initial_replay.round_in_level
 		_endless_sequence_length = _initial_replay.sequence_length
 	_configure_level()
@@ -181,8 +179,6 @@ func check_variation(variation_level: int) -> bool:
 func get_active_variations() -> PackedInt32Array:
 	var variations := PackedInt32Array([mode_level])
 	variations.append_array(combo_variations)
-	if _ring_only and not variations.has(RING_LEVEL):
-		variations.append(RING_LEVEL)
 	return variations
 
 
@@ -221,7 +217,6 @@ func next_round() -> void:
 
 
 func _advance_round() -> void:
-	_ring_layout_version = BoardGenerator.RING_LAYOUT_RANDOM
 	if round_in_level < ROUNDS_PER_LEVEL:
 		round_in_level += 1
 	else:
@@ -399,8 +394,6 @@ func _generate_layout() -> void:
 		grid_size = _initial_replay.side
 		color_count = _initial_replay.color_count
 		last_layout_seed = _initial_replay.layout_seed
-		_ring_only = _initial_replay.ring_only
-		_ring_layout_version = _initial_replay.ring_layout_version
 		# Keep ordinary replays of level 3 round 1 on their recorded board.
 		_skip_sprint_tutorial = sprint_tutorial and not _initial_replay.sprint_tutorial
 		sprint_tutorial = _initial_replay.sprint_tutorial
@@ -418,17 +411,16 @@ func _generate_layout() -> void:
 		_routes_by_start = route["routes"]
 	else:
 		tile_color_ids = BoardGenerator.generate(
-			grid_size, palette, color_count, last_layout_seed, _ring_only, _ring_layout_version)
+			grid_size, palette, color_count, last_layout_seed, _ring_only, BoardGenerator.RING_LAYOUT_RANDOM)
 
 
 func get_board_replay_code() -> String:
+	if _ring_only or not combo_variations.is_empty():
+		return ""
 	var replay := BoardReplay.new(grid_size, color_count, last_layout_seed, sprint_tutorial)
 	replay.level = level
 	replay.round_in_level = round_in_level
 	replay.mode_level = mode_level
-	replay.combo_variations = combo_variations
-	replay.ring_only = _ring_only
-	replay.ring_layout_version = _ring_layout_version
 	if _endless_sequence_length > 0 and check_variation(SEQUENCE_LEVEL):
 		replay.sequence_length = sequence_length
 	return replay.code()
