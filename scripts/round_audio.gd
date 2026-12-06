@@ -46,32 +46,45 @@ func bind(controller: RoundController, player: RecallPlayer) -> void:
 	if not controller.rounds_enabled:
 		return
 	_round = controller
-	_bank = SoundBank.new()
-	_music.stream = _bank.music
-	_music.play()
 	_round.state_changed.connect(_sync_round)
 	_round.round_finished.connect(_on_result)
 	_round.sequence_step_completed.connect(_on_sequence_step)
+	bind_player(player)
+
+
+func bind_player(player: RecallPlayer) -> void:
+	_bank = SoundBank.new()
+	_music.stream = _bank.music
+	_music.play()
 	player.mouse_capture_changed.connect(_on_capture)
 	_on_capture(player.mouse_captured)
 
 
 func _sync_round() -> void:
 	var phase := _round.phase
-	if phase != _last_phase:
-		_last_phase = phase
-		_last_second = -1
-		_ducked = phase == RoundController.Phase.MOVE
-		_update_music_gain()
-		if phase == RoundController.Phase.READY:
-			_effects.stop()
-		if _captured and _ducked:
-			_play(_bank.move)
+	_sync_phase(phase)
 	# In a color sequence the step chime marks a fresh timer. A tick here
 	# would replace it on the same audio player before it could be heard.
 	if phase != RoundController.Phase.MOVE or _round.mode_level == RoundController.SEQUENCE_LEVEL:
 		return
-	var second := ceili(_round.seconds_remaining)
+	play_countdown(_round.seconds_remaining)
+
+
+func _sync_phase(phase: int) -> void:
+	if phase == _last_phase:
+		return
+	_last_phase = phase
+	_last_second = -1
+	_ducked = phase == RoundController.Phase.MOVE
+	_update_music_gain()
+	if phase == RoundController.Phase.READY:
+		_effects.stop()
+	if _captured and _ducked:
+		_play(_bank.move)
+
+
+func play_countdown(seconds_left: float) -> void:
+	var second := ceili(seconds_left)
 	if second == _last_second:
 		return
 	_last_second = second
@@ -85,8 +98,12 @@ func _on_sequence_step() -> void:
 
 
 func _on_result(result: RoundController.Result) -> void:
+	play_result(result.passed)
+
+
+func play_result(passed: bool) -> void:
 	if _captured:
-		_play(_bank.success if result.passed else _bank.failure)
+		_play(_bank.success if passed else _bank.failure)
 
 
 func _on_capture(captured: bool) -> void:
@@ -94,7 +111,8 @@ func _on_capture(captured: bool) -> void:
 	_captured = captured
 	if not captured:
 		_effects.stop()
-	_sync_round()
+	if _round != null:
+		_sync_round()
 	_update_music_gain()
 
 

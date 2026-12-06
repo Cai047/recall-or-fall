@@ -81,7 +81,7 @@ func refresh_controls() -> void:
 		if event is InputEventKey:
 			retry_key = OS.get_keycode_string(event.physical_keycode if event.physical_keycode else event.keycode)
 			break
-	_footer.text = "Enter: Continue   %s: Retry   Esc: Pause   F1: Exit" % retry_key
+	_footer.text = "%s: Retry   Esc: Pause   F1: Exit" % retry_key
 
 
 func _make_label(parent: Control, font_size: int) -> Label:

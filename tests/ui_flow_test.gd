@@ -394,10 +394,8 @@ func _test_tutorial() -> void:
 	app.open_tutorial()
 	await _frames(3)
 	_check(app.in_tutorial and not app.session_active and app.round_controller == null, "Tutorial loads separately from a scored run.")
-	_check(app.game.step == Tutorial.Step.WELCOME and not paused, "Tutorial begins at Welcome with active menu ownership.")
-	_key(KEY_ENTER)
-	await _frames(3)
-	_check(app.game.step == Tutorial.Step.MOVEMENT, "Enter advances the real tutorial from Welcome.")
+	_check(app.game.step == Tutorial.Step.MOVEMENT and not paused and app.player.controls_enabled,
+		"How to play opens with movement immediately available.")
 	app.show_menu("pause")
 	app.open_settings("pause")
 	app._begin_binding("move_forward")
@@ -409,15 +407,114 @@ func _test_tutorial() -> void:
 	_check(app.game.get("_hud").get("_description").text.contains("K"), "Tutorial instructions reflect a changed movement binding.")
 	app.retry_round()
 	_check(app.game.step == Tutorial.Step.MOVEMENT, "Tutorial Retry restarts its current movement step.")
+	var tutorial := app.game as Tutorial
+	var spawn := app.player.spawn_point
+	var forward_key := InputEventKey.new()
+	forward_key.physical_keycode = KEY_K
+	forward_key.keycode = KEY_K
+	forward_key.pressed = true
+	Input.parse_input_event(forward_key)
+	await _frames(30)
+	var release_key := forward_key.duplicate() as InputEventKey
+	release_key.pressed = false
+	Input.parse_input_event(release_key)
+	await _frames(12)
+	var offset := app.player.global_position - spawn
+	_check(tutorial.step == Tutorial.Step.MOVEMENT and Vector2(offset.x, offset.z).length() >= 1.0,
+		"Walking a meter completes movement practice and waits for the player to look around.")
+	_mouse_motion(Vector2(180, 0))
+	await _await_tutorial_step(Tutorial.Step.MEMORIZE, 30)
+	offset = app.player.global_position - spawn
+	_check(tutorial.step == Tutorial.Step.MEMORIZE and Vector2(offset.x, offset.z).length() >= 1.0,
+		"Turning the camera after walking starts memorization from the position reached.")
+	app.show_menu("pause")
+	var memory_time := tutorial.remaining
+	var stopped_at := app.player.global_position
+	await _frames(12)
+	_check(is_equal_approx(memory_time, tutorial.remaining) and stopped_at.is_equal_approx(app.player.global_position),
+		"Pausing the tutorial freezes the memorization timer and player.")
+	app.resume_game()
+	Input.action_press("move_forward")
+	await _frames(12)
+	Input.action_release("move_forward")
+	offset = app.player.global_position - stopped_at
+	_check(tutorial.step == Tutorial.Step.MEMORIZE and Vector2(offset.x, offset.z).length() > 0.1
+		and tutorial.remaining < memory_time, "Resuming memorization lets the player walk while the timer runs.")
+	app.player.global_position.y = app.player.respawn_height - 1.0
+	await _frames(3)
+	_check(tutorial.step == Tutorial.Step.FAILED and not app.player.controls_enabled,
+		"Falling during memorization ends the practice attempt.")
+	app.show_menu("pause")
+	await _frames(90)
+	_check(tutorial.step == Tutorial.Step.FAILED, "Pausing after a fall also holds the pending practice retry.")
+	app.resume_game()
+	await _await_tutorial_step(Tutorial.Step.MEMORIZE, 240)
+	var retry_cell := tutorial.arena.get_tile_at_position(app.player.global_position)
+	_check(tutorial.step == Tutorial.Step.MEMORIZE and app.player.controls_enabled and retry_cell == Vector2i(1, 1)
+		and is_equal_approx(tutorial.remaining, 6.0), "A memory fall retries automatically at the center with a full memory timer.")
+	await _test_tutorial_deadline(tutorial)
 	app._leave_tutorial(false)
 	await _frames(3)
 	_check(not app.in_tutorial and app.page == "main" and paused, "Exiting tutorial returns to the main menu with gameplay paused.")
 	app.open_tutorial()
 	await _frames(2)
-	_check(app.game.step == Tutorial.Step.WELCOME, "Reentering tutorial resets prior progress.")
+	_check(app.game.step == Tutorial.Step.MOVEMENT, "Reentering tutorial opens movement practice again.")
+	app.player.global_position.y = app.player.respawn_height - 1.0
+	await _await_tutorial_step(Tutorial.Step.FAILED, 5)
+	await _await_tutorial_step(Tutorial.Step.MOVEMENT, 240)
+	_check(app.game.step == Tutorial.Step.MOVEMENT and app.player.controls_enabled,
+		"Falling during movement practice restarts that lesson automatically.")
 	app._leave_tutorial(true)
 	await _frames(2)
 	_check(app.page == "play" and app.session_active and app.round_controller.level == 1, "Tutorial completion can launch a fresh normal run.")
+
+func _test_tutorial_deadline(tutorial: Tutorial) -> void:
+	# The center spawn is blue. Let the actual clocks expire without giving any input.
+	await _await_tutorial_step(Tutorial.Step.RECALL, 365)
+	await _await_tutorial_step(Tutorial.Step.FAILED, 305)
+	if tutorial.step != Tutorial.Step.FAILED:
+		_check(false, "Standing on blue at the recall deadline fails the practice round.")
+		return
+	var center := tutorial.arena.get_tile_body(Vector2i(1, 1))
+	var red := tutorial.arena.get_tile_body(Vector2i(1, 0))
+	var surface := center.get_node("Top") as MeshInstance3D
+	var floor_height := surface.position.y
+	var player_height := app.player.global_position.y
+	await _frames(12)
+	_check(center.collision_layer == 0 and red.collision_layer == 0 and surface.position.y < floor_height,
+		"Missing the practice deadline drops every tile, including the red tiles.")
+	_check(app.player.global_position.y < player_height - 0.1 and not app.player.is_on_floor()
+		and float(app.player.animation_tree.get("parameters/Fall/blend_amount")) > 0.0, "The player physically falls with its falling animation.")
+	app.show_menu("pause")
+	var paused_height := app.player.global_position.y
+	await _frames(180)
+	_check(tutorial.step == Tutorial.Step.FAILED and is_equal_approx(paused_height, app.player.global_position.y),
+		"Pausing mid-fall holds the player and prevents automatic retry.")
+	app.resume_game()
+	await _await_tutorial_step(Tutorial.Step.MEMORIZE, 240)
+	_check(tutorial.step == Tutorial.Step.MEMORIZE and is_equal_approx(tutorial.remaining, 6.0)
+		and tutorial.arena.get_tile_at_position(app.player.global_position) == Vector2i(1, 1)
+		and app.player.controls_enabled, "The fall automatically restarts practice at the center with six seconds to memorize.")
+	if tutorial.step != Tutorial.Step.MEMORIZE:
+		return
+	for row in 3:
+		for column in 3:
+			var tile := tutorial.arena.get_tile_body(Vector2i(column, row))
+			_check(tile.visible and tile.collision_layer == 1, "Retry restores tile %d,%d and its collision." % [column, row])
+	center = tutorial.arena.get_tile_body(Vector2i(1, 1))
+	red = tutorial.arena.get_tile_body(Vector2i(1, 0))
+	app.player.global_position = red.global_position + Vector3.UP * 0.12
+	await _await_tutorial_step(Tutorial.Step.COMPLETE, 670)
+	await _frames(30)
+	_check(tutorial.step == Tutorial.Step.COMPLETE and app.player.is_on_floor()
+		and red.collision_layer == 1 and center.collision_layer == 0,
+		"Standing on red at the deadline keeps the player safe while the other colors collapse.")
+
+func _await_tutorial_step(expected: int, max_frames: int) -> void:
+	for frame in max_frames:
+		if app.game.step == expected:
+			return
+		await process_frame
 
 func _until_phase(expected: int, limit: int) -> void:
 	for frame in limit:

@@ -53,20 +53,13 @@ func _run() -> void:
 	var arena := tutorial.arena
 
 	_check(
-		tutorial.step == Tutorial.Step.WELCOME,
-		"Tutorial starts at welcome"
+		tutorial.step == Tutorial.Step.MOVEMENT,
+		"Tutorial opens on movement practice"
 	)
 
 	_check(
 		arena.grid_size == 3,
 		"Tutorial uses a 3 x 3 board"
-	)
-
-	tutorial._begin_movement()
-
-	_check(
-		tutorial.step == Tutorial.Step.MOVEMENT,
-		"Movement step initializes"
 	)
 
 	tutorial._begin_memorize()
@@ -79,9 +72,9 @@ func _run() -> void:
 	_check(
 		is_equal_approx(
 			tutorial.remaining,
-			Tutorial.MEMORIZE_SECONDS
+			6.0
 		),
-		"Memorization timer initializes correctly"
+		"Memorization gives the player six seconds"
 	)
 
 	var target := arena.get_tile_body(
@@ -126,8 +119,8 @@ func _run() -> void:
 	tutorial._begin_recall()
 
 	_check(
-		tutorial.step == Tutorial.Step.RECALL,
-		"Recall step initializes"
+		tutorial.step == Tutorial.Step.RECALL and is_equal_approx(tutorial.remaining, 5.0),
+		"Recall gives the player a fresh five seconds"
 	)
 
 	_check(
@@ -214,8 +207,8 @@ func _run() -> void:
 	tutorial.reset_tutorial()
 
 	_check(
-		tutorial.step == Tutorial.Step.WELCOME,
-		"Full reset returns to welcome"
+		tutorial.step == Tutorial.Step.MOVEMENT,
+		"Full reset returns to movement practice"
 	)
 
 	_check(

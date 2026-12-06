@@ -14,6 +14,7 @@ const SEQUENCE_LEVEL := 7
 const RING_LEVEL := BoardReplay.RING_LEVEL
 const LAST_LEVEL := RING_LEVEL
 const FAILURE_FALL_TIMEOUT := 2.5
+const DEFAULT_FALL_RETRY_SECONDS := 0.75
 const ENDLESS_HINT_EXTRA_SECONDS := 2.0
 const WAIT_SECONDS := 3.0
 const RING_SHIFT_SECONDS := 1.6
@@ -59,7 +60,7 @@ signal restart_countdown_changed(seconds_left: float)
 ## Set a nonnegative seed to replay a board with the same size and palette.
 @export_range(-1, 4294967295, 1) var replay_layout_seed: int = -1
 @export var ready_seconds: float = 2.0
-@export_range(0.0, 3.0, 0.05) var fall_retry_seconds: float = 0.75
+@export_range(0.0, 3.0, 0.05) var fall_retry_seconds: float = DEFAULT_FALL_RETRY_SECONDS
 
 var grid_size := 3
 var color_count := 3
