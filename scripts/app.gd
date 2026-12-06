@@ -31,6 +31,7 @@ var elapsed := 0.0
 var quality := 1
 var awaiting_binding := ""
 var _seen_result: RoundController.Result
+var _checkpoint_cleared := 0
 var _switching := false
 
 func _ready() -> void:
@@ -67,6 +68,7 @@ func _load_content(tutorial: bool) -> void:
 		game.exit_requested.connect(_leave_tutorial, CONNECT_DEFERRED)
 	else:
 		round_controller.round_finished.connect(_record_round)
+		round_controller.checkpoint_reached.connect(_record_checkpoint)
 		round_controller.state_changed.connect(_round_state_changed)
 	apply_preferences()
 	_switching = false
@@ -77,6 +79,7 @@ func new_game() -> void:
 	streak = 0
 	elapsed = 0.0
 	_seen_result = null
+	_checkpoint_cleared = 0
 	session_active = true
 	_load_content(false)
 	resume_game()
@@ -142,7 +145,11 @@ func show_menu(next_page: String) -> void:
 			final_score.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			final_score.add_theme_font_size_override("font_size", 64)
 			body.add_child(final_score)
-			_button("Play again", new_game, true)
+			var can_continue := round_controller.can_continue_from_checkpoint()
+			if can_continue:
+				_button("Continue from Level %d" % round_controller.checkpoint_level, _continue_from_checkpoint, true)
+				message.text = "Continue with %d lives and %d points." % [RoundController.STARTING_LIVES, round_controller.checkpoint_score]
+			_button("Play again", new_game, not can_continue)
 			_button("Main menu", show_menu.bind("main"))
 		"settings":
 			_build_settings()
@@ -264,6 +271,19 @@ func _record_round(result: RoundController.Result) -> void:
 	else:
 		failures += 1
 		streak = 0
+
+func _record_checkpoint() -> void:
+	if session_active:
+		_checkpoint_cleared = cleared
+
+func _continue_from_checkpoint() -> void:
+	if page != "results" or not round_controller.continue_from_checkpoint():
+		return
+	cleared = _checkpoint_cleared
+	streak = 0
+	_seen_result = null
+	session_active = true
+	resume_game()
 
 func _round_state_changed() -> void:
 	if session_active and round_controller.phase == RoundController.Phase.GAME_OVER:

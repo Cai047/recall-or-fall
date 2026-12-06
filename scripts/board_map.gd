@@ -9,7 +9,7 @@ var _ids := PackedInt32Array()
 var _colors_present := PackedInt32Array()
 
 
-func replace(board_side: int, ids: PackedInt32Array, palette_size: int) -> bool:
+func replace(board_side: int, ids: PackedInt32Array, palette_size: int, decoy_id: int = -1) -> bool:
 	if board_side < 1 or ids.size() != board_side * board_side:
 		return false
 	var present := PackedInt32Array()
@@ -18,7 +18,7 @@ func replace(board_side: int, ids: PackedInt32Array, palette_size: int) -> bool:
 			continue
 		if color_id < 0 or color_id >= palette_size:
 			return false
-		if not present.has(color_id):
+		if color_id != decoy_id and not present.has(color_id):
 			present.append(color_id)
 	if present.is_empty():
 		return false

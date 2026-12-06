@@ -19,6 +19,7 @@ func _run() -> void:
 	_test_generator()
 	_test_map()
 	_test_ring()
+	_test_white_ring()
 	var scene := (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	var round_node: RoundController = scene.get_node("RoundController")
 	round_node.replay_layout_seed = 31
@@ -130,6 +131,57 @@ func _test_ring() -> void:
 	var layout := Generator.generate(5, palette, 4, 317, true)
 	_check(map.replace(5, layout, 9) and map.cell_at(Vector3.ZERO, 3.7, 0.025) == BoardMap.INVALID_CELL
 		and map.active_colors().size() == 4, "Ring holes do not become walkable cells or target colors.")
+
+
+func _test_white_ring() -> void:
+	var white := 8
+	var cells := Generator.ring_cells(5)
+	var layouts := {}
+	var white_on_first := {}
+	var map := BoardMap.new()
+	for layout_seed in range(100):
+		var layout := Generator.generate(5, palette, 4, layout_seed, true, white)
+		var accepted := map.replace(5, layout, palette.size(), white)
+		_check(accepted, "White ring produces a valid map for seed %d." % layout_seed)
+		if not accepted:
+			continue
+		var targets := map.active_colors()
+		targets.sort()
+		var valid := layout.count(-1) == 9 and layout.count(white) == 8
+		for color_id in 4:
+			valid = valid and layout.count(color_id) == 2
+		for index in cells.size():
+			var cell := cells[index]
+			var color_id := map.color_at(cell)
+			var next := cells[(index + 1) % cells.size()]
+			var opposite := cells[(index + 8) % cells.size()]
+			valid = valid and (color_id == white) != (map.color_at(next) == white)
+			valid = valid and color_id == map.color_at(opposite)
+			valid = valid and map.cell_at(map.local_center(cell, 3.7, 0.025), 3.7, 0.025) == cell
+		_check(valid and targets == PackedInt32Array([0, 1, 2, 3]),
+			"Eight walkable decoys alternate with evenly distributed target colors for seed %d." % layout_seed)
+		_check(layout == Generator.generate(5, palette, 4, layout_seed, true, white),
+			"The white ring reproduces from its seed.")
+		layouts[layout] = true
+		white_on_first[map.color_at(cells[0]) == white] = true
+	_check(layouts.size() > 2 and white_on_first.size() == 2, "Seeds vary both the white slots and the colored positions.")
+	for version in ["v5", "v6", "v7", "v8", "v9"]:
+		var code := "%s-5-4-317-8-1-8-0-1" % version
+		var replay: Replay = Replay.parse(code, 9)
+		_check(replay != null and replay.white_ring == (version != "v5")
+			and replay.shifting_ring == (version in ["v7", "v8", "v9"])
+			and replay.variable_ring_shift == (version in ["v8", "v9"])
+			and replay.physical_ring_shift == (version == "v9") and replay.code() == code,
+			"Ring replay keeps the recorded layout variant: " + code)
+	for version in ["v7", "v8", "v9"]:
+		_check(Replay.parse("%s-5-4-317-9-1-6-0-1" % version, 9) == null,
+			"A moving-ring replay requires ring mode.")
+	for version in ["v8", "v9"]:
+		var endless_code := "%s-5-4-317-9-2-8-0-1" % version
+		var endless_ring: Replay = Replay.parse(endless_code, 9)
+		_check(endless_ring != null and endless_ring.variable_ring_shift
+			and endless_ring.physical_ring_shift == (version == "v9") and endless_ring.code() == endless_code,
+			"An endless variable-shift round preserves its replay seed and counting unit: " + version)
 
 
 func _test_map() -> void:

@@ -6,11 +6,14 @@ class_name SkyArena
 
 const BoardMap = preload("res://scripts/board_map.gd")
 const BoardTile = preload("res://scripts/board_tile.gd")
+const BoardGenerator = preload("res://scripts/board_generator.gd")
 
 const CLOUD_PANORAMA := preload("res://shaders/cloud_panorama.gdshader")
 const CLOUDSCAPE := preload("res://assets/environment/cloudscape.jpg")
 
 const HIDDEN_COLOR := Color("828991")
+const WHITE_TILE_ID := 8
+const SHIFT_LABEL_HEIGHT_RATIO := 46.0 / 720.0
 
 @export_range(1, 7, 1) var grid_size: int = 3
 @export_range(1.5, 8.0, 0.1) var tile_size: float = 3.7
@@ -39,6 +42,11 @@ var warm_palette := false
 var _tiles: Dictionary = {}
 var _map := BoardMap.new()
 var _has_round_layout := false
+var _shift_markers: MultiMeshInstance3D
+var _ring_centers := PackedVector3Array()
+var _arrow_starts := PackedInt32Array()
+var _shift_counts: Array[Label3D] = []
+var _displayed_count := 0
 
 
 func _ready() -> void:
@@ -69,6 +77,32 @@ func get_color_name(color_id: int) -> String:
 
 func get_tile_at_position(world_position: Vector3) -> Vector2i:
 	return _map.cell_at(to_local(world_position), tile_size, tile_gap)
+
+
+## A grounded capsule can straddle a seam or overhang the rim of the ring.
+## Use its actual supporting floor tiles only if its center missed every tile.
+func get_standing_ring_tile(player: CharacterBody3D, target_id: int) -> Vector2i:
+	var cell := get_tile_at_position(player.global_position)
+	if cell != BoardMap.INVALID_CELL or not player.is_on_floor():
+		return cell
+	var closest_distance := INF
+	var floor_dot := cos(player.floor_max_angle)
+	for slide_index in player.get_slide_collision_count():
+		var collision := player.get_slide_collision(slide_index)
+		for hit in collision.get_collision_count():
+			var tile := collision.get_collider(hit) as BoardTile
+			if tile == null or collision.get_normal(hit).dot(player.up_direction) < floor_dot:
+				continue
+			var supported: Vector2i = tile.get_meta("tile_coordinates")
+			if get_tile_body(supported) != tile:
+				continue
+			if get_tile_color_id(supported) == target_id:
+				return supported
+			var distance := player.global_position.distance_squared_to(tile.global_position)
+			if distance < closest_distance or (distance == closest_distance and supported < cell):
+				cell = supported
+				closest_distance = distance
+	return cell
 
 
 # A character's feet can span the narrow seam between two tiles during READY.
@@ -113,9 +147,10 @@ func get_tile_color_id(tile_coords: Vector2i) -> int:
 	return _map.color_at(tile_coords)
 
 
-func apply_layout(board_size: int, color_ids: PackedInt32Array) -> bool:
-	if not _map.replace(board_size, color_ids, TILE_COLORS.size()):
+func apply_layout(board_size: int, color_ids: PackedInt32Array, decoy_id: int = -1) -> bool:
+	if not _map.replace(board_size, color_ids, TILE_COLORS.size(), decoy_id):
 		return false
+	hide_ring_shift()
 	var animate_entry := _has_round_layout
 	_has_round_layout = true
 	grid_size = board_size
@@ -135,6 +170,120 @@ func set_colors_visible(show_colors: bool) -> void:
 		var top := tile.get_node("Top") as MeshInstance3D
 		(frame.material_override as StandardMaterial3D).albedo_color = color.darkened(0.38)
 		(top.material_override as StandardMaterial3D).albedo_color = color
+
+
+func show_ring_shift(progress: float, displayed_count: int, tile_steps: int) -> void:
+	if _shift_markers == null:
+		_shift_markers = MultiMeshInstance3D.new()
+		_shift_markers.name = "RingShiftArrows"
+		# The render-frame shift timer already supplies a continuous position.
+		_shift_markers.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		_shift_markers.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_shift_markers.multimesh = MultiMesh.new()
+		_shift_markers.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+		_shift_markers.multimesh.mesh = _make_shift_arrow()
+		_shift_markers.hide()
+		add_child(_shift_markers)
+		RenderingServer.multimesh_set_physics_interpolated(_shift_markers.multimesh.get_rid(), false)
+	if not _shift_markers.visible:
+		_ring_centers.clear()
+		_arrow_starts.clear()
+		for cell in BoardGenerator.ring_cells(grid_size):
+			if get_tile_color_id(cell) != WHITE_TILE_ID:
+				_arrow_starts.append(_ring_centers.size())
+			_ring_centers.append(_map.local_center(cell, tile_size, tile_gap) + Vector3.UP * 0.10)
+		_shift_markers.multimesh.instance_count = _arrow_starts.size()
+		while _shift_counts.size() < _arrow_starts.size():
+			var label := Label3D.new()
+			label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+			label.font_size = 64
+			label.pixel_size = tile_size * 0.0038
+			label.modulate = Color("fff2cc")
+			label.outline_modulate = Color("202a30")
+			label.outline_size = 10
+			label.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_shift_markers.add_child(label)
+			_shift_counts.append(label)
+		for index in _shift_counts.size():
+			_shift_counts[index].visible = index < _arrow_starts.size()
+		_displayed_count = 0
+		_shift_markers.show()
+	if displayed_count != _displayed_count:
+		for label in _shift_counts:
+			label.text = str(displayed_count)
+		_displayed_count = displayed_count
+	var travel := clampf(progress, 0.0, 1.0) * tile_steps
+	var camera := get_viewport().get_camera_3d()
+	var height_per_depth := 0.0
+	if camera != null:
+		height_per_depth = 2.0 * SHIFT_LABEL_HEIGHT_RATIO / camera.get_camera_projection().y.y
+	for arrow in _arrow_starts.size():
+		var start := _arrow_starts[arrow]
+		var point := _ring_point(start, travel)
+		var before := _ring_point(start, maxf(0.0, travel - 0.15))
+		var after := _ring_point(start, minf(tile_steps, travel + 0.15))
+		var direction := after - before
+		var yaw := -atan2(direction.z, direction.x)
+		var basis := Basis(Vector3.UP, yaw).scaled(Vector3.ONE * tile_size)
+		_shift_markers.multimesh.set_instance_transform(arrow, Transform3D(basis, point))
+		var label := _shift_counts[arrow]
+		label.position = point + Vector3.UP * tile_size * 0.18
+		if camera != null:
+			var depth := 1.0 if camera.projection == Camera3D.PROJECTION_ORTHOGONAL else maxf(camera.near, -camera.to_local(label.global_position).z)
+			var glyph_height := label.pixel_size * (label.font_size + label.outline_size)
+			label.scale = Vector3.ONE * minf(1.0, height_per_depth * depth / glyph_height)
+		else:
+			label.scale = Vector3.ONE
+
+
+func _ring_point(start: int, distance: float) -> Vector3:
+	var leg := floori(distance)
+	var index := (start + leg) % _ring_centers.size()
+	return _ring_centers[index].lerp(_ring_centers[(index + 1) % _ring_centers.size()], distance - leg)
+
+
+func hide_ring_shift() -> void:
+	if _shift_markers != null:
+		_shift_markers.hide()
+
+
+func shift_ring_colors(layout: PackedInt32Array, decoy_id: int, tile_steps: int) -> PackedInt32Array:
+	var ring := BoardGenerator.ring_cells(grid_size)
+	var shifted := layout.duplicate()
+	for index in ring.size():
+		var source := ring[index]
+		var destination := ring[(index + tile_steps) % ring.size()]
+		shifted[destination.y * grid_size + destination.x] = layout[source.y * grid_size + source.x]
+	_map.replace(grid_size, shifted, TILE_COLORS.size(), decoy_id)
+	for cell in ring:
+		_tiles[cell].set_meta("color_name", get_tile_color_name(cell))
+	return shifted
+
+
+# An unlit gold arrow with a dark rim reads at shallow camera angles on gray ice.
+func _make_shift_arrow() -> ImmediateMesh:
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.vertex_color_use_as_albedo = true
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var mesh := ImmediateMesh.new()
+	var left := Vector2(-0.34, -0.075)
+	var right := Vector2(-0.34, 0.075)
+	var base_left := Vector2(0.015, left.y)
+	var base_right := Vector2(0.015, right.y)
+	var vertices := PackedVector2Array([
+		left, right, base_right, left, base_right, base_left,
+		Vector2(0.013, -0.23), Vector2(0.34, 0.0), Vector2(0.013, 0.23),
+	])
+	mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES, material)
+	for face in 2:
+		var scale_factor := 1.22 if face == 0 else 1.0
+		var y := 0.0 if face == 0 else 0.005
+		mesh.surface_set_color(Color("222e35") if face == 0 else Color("ffdd89"))
+		for vertex in vertices:
+			mesh.surface_add_vertex(Vector3(vertex.x * scale_factor, y, vertex.y * scale_factor))
+	mesh.surface_end()
+	return mesh
 
 
 func keep_matching_tiles(target_color_id: int, falling_player: PhysicsBody3D = null) -> void:

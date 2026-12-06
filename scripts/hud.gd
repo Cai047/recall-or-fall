@@ -40,6 +40,18 @@ class LifeIcon:
 		points.append(points[0])
 		draw_polyline(points, Color("f8e5dd") if filled else Color("a2aeba"), 1.5, true)
 
+class ClockwiseArrow:
+	extends Control
+
+	func _draw() -> void:
+		var center := size * 0.5
+		var tip := center + Vector2(13, 6)
+		var head := PackedVector2Array([tip + Vector2(-7, -7), tip, tip + Vector2(6, -8)])
+		draw_arc(center, 13, PI * 0.3, TAU, 36, Color("17212b"), 7, true)
+		draw_polyline(head, Color("17212b"), 7, true)
+		draw_arc(center, 13, PI * 0.3, TAU, 36, ACCENT, 4, true)
+		draw_polyline(head, ACCENT, 4, true)
+
 var intro: Control
 var round_title: Label
 var start_prompt: Label
@@ -65,6 +77,7 @@ var _ready_overlay: CenterContainer
 var _ready_heading: Label
 var _ready_mode: Label
 var _ready_rule: Label
+var _shift_arrow: ClockwiseArrow
 var _wait_overlay: CenterContainer
 var _wait_countdown: Label
 var _target_row: HBoxContainer
@@ -162,9 +175,18 @@ func _ready() -> void:
 	status.add_theme_constant_override("separation", 8)
 	status.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.add_child(status)
+	var phase_row := HBoxContainer.new()
+	phase_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	phase_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	status.add_child(phase_row)
+	_shift_arrow = ClockwiseArrow.new()
+	_shift_arrow.custom_minimum_size = Vector2(44, 42)
+	_shift_arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_shift_arrow.hide()
+	phase_row.add_child(_shift_arrow)
 	phase_label = _label("", 25, ACCENT)
 	phase_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	status.add_child(phase_label)
+	phase_row.add_child(phase_label)
 	var action_row := HBoxContainer.new()
 	action_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	action_row.add_theme_constant_override("separation", 22)
@@ -265,6 +287,9 @@ func update_round(controller: Controller, color: Color, color_name: String) -> v
 	countdown.add_theme_color_override("font_color", FAILURE if controller.phase == Controller.Phase.MOVE and seconds <= 1 else INK)
 	feedback.hide()
 	phase_label.show()
+	_shift_arrow.visible = controller.phase == Controller.Phase.SHIFT
+	if phase_changed:
+		phase_label.add_theme_font_size_override("font_size", 36 if _shift_arrow.visible else 25)
 	_instruction.text = ""
 	if target_row.visible:
 		target_swatch.color = color
@@ -274,10 +299,14 @@ func update_round(controller: Controller, color: Color, color_name: String) -> v
 	match controller.phase:
 		Controller.Phase.INTRO:
 			_ready_heading.text = "Level %d" % controller.level
+			if controller.just_reached_checkpoint:
+				_ready_heading.text += " · Checkpoint saved"
 			_ready_mode.text = _level_name(controller.level)
 			_ready_rule.text = _intro_rule(controller)
 		Controller.Phase.READY:
 			var stage := "Endless Mode · Round %d" % controller.endless_round if _endless_intro else progress.text
+			if controller.just_reached_checkpoint:
+				stage += " · Checkpoint saved"
 			_ready_heading.text = "%s\nGet ready · %ds · %s" % [stage, seconds, "Hold position" if controller.sprint_tutorial else "You can move"]
 			_ready_mode.text = _mode_name(controller.mode_level) if endless else ""
 			_ready_rule.text = _endless_hint(controller) if endless else ""
@@ -286,6 +315,9 @@ func update_round(controller: Controller, color: Color, color_name: String) -> v
 			_instruction.text = _memory_hint(controller)
 		Controller.Phase.HIDE:
 			phase_label.text = "Colors hidden"
+		Controller.Phase.SHIFT:
+			var unit := "tile" if controller.physical_ring_shift else "color slot"
+			phase_label.text = "%d %s%s" % [controller.ring_shift_slots, unit, "" if controller.ring_shift_slots == 1 else "s"]
 		Controller.Phase.WAIT:
 			_wait_countdown.text = "WAIT   %d" % seconds
 		Controller.Phase.MOVE, Controller.Phase.CHECK:
@@ -299,13 +331,23 @@ func update_round(controller: Controller, color: Color, color_name: String) -> v
 			feedback.show()
 			phase_label.hide()
 			if controller.result.passed:
-				feedback.text = "Round clear"
+				feedback.text = "Round clear · +1 life" if controller.result.life_restored else "Round clear"
 				feedback.add_theme_color_override("font_color", CHECKED)
 				_instruction.text = "Next round in %ds" % seconds
 			else:
 				var reason := _failure_message(controller.result.reason)
 				if sequence_mode and controller.result.reason == Result.Reason.WRONG_COLOR:
 					reason = "Step %d · Needed %s" % [controller.completed_steps + 1, color_name.to_lower()]
+				elif controller.shifting_ring:
+					var needed := controller.get_target_name(controller.result.target_color_id)
+					match controller.result.reason:
+						Result.Reason.WRONG_COLOR:
+							var stood_on := controller.color_id_at(controller.result.selected_tile)
+							reason = "Needed %s · Stood on %s" % [needed, controller.get_target_name(stood_on)]
+						Result.Reason.NO_TILE:
+							reason = "Needed %s · Off the tiles at time-up" % needed
+						Result.Reason.AIRBORNE:
+							reason = "Needed %s · In the air at time-up" % needed
 				var remaining := "%d %s left" % [controller.lives, "life" if controller.lives == 1 else "lives"] if controller.lives > 0 else "No lives left"
 				feedback.text = reason + " · " + remaining
 				feedback.add_theme_color_override("font_color", FAILURE)
@@ -376,13 +418,27 @@ func _intro_rule(controller: Controller) -> String:
 		Controller.SEQUENCE_LEVEL:
 			return "Find 2 or 3 colors in order. Stand on each target when its own 3-second countdown ends."
 		Controller.RING_LEVEL:
-			return "The center of this 5 × 5 board is empty. Follow the outer ring to reach the target color."
+			return _ring_hint(controller)
 	return "Memorize the colors, then find the target."
+
+
+func _ring_hint(controller: Controller) -> String:
+	if controller.physical_ring_shift:
+		return "Colors shift clockwise by 1–4 tiles. Count every tile, including white. White is never the target."
+	if controller.variable_ring_shift:
+		return "Colors shift clockwise by 1–4 color slots. Skip the white tiles."
+	if controller.shifting_ring:
+		return "Each color shifts clockwise past one white tile."
+	if controller.ring_decoy_id >= 0:
+		return "Stay on the outer ring. White is never the target."
+	return "The center is empty. Follow the outer ring to reach the target color."
 
 
 func _endless_hint(controller: Controller) -> String:
 	var hint := "Stand on the target color when the countdown ends."
 	match controller.mode_level:
+		Controller.RING_LEVEL:
+			return _ring_hint(controller)
 		Controller.FROZEN_LEVEL:
 			hint = "You can look around while memorizing. Move after the tiles turn gray."
 		Controller.WAIT_LEVEL:

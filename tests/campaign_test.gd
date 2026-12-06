@@ -51,6 +51,12 @@ func _run() -> void:
 	controller.sequence_step_completed.connect(func() -> void: step_cues += 1)
 	controller.round_finished.connect(func(_result: RoundController.Result) -> void: finishes += 1)
 	_check(controller.lives == 3 and controller.score == 0, "a new run starts with three lives and zero points")
+	var saved_levels: Array[int] = []
+	controller.checkpoint_reached.connect(func() -> void: saved_levels.append(controller.checkpoint_level))
+	_spend_remaining_lives()
+	_check(controller.phase == RoundController.Phase.GAME_OVER and not controller.continue_from_checkpoint(),
+		"using the last life before level four offers only a fresh run")
+	controller.restart_round()
 	var expected_score := 0
 	for level in range(1, 10):
 		for round_number in range(1, 4):
@@ -58,6 +64,17 @@ func _run() -> void:
 			_check(mode == level if level <= 8 else mode in range(4, 9), "mode for level %d" % level)
 			_check(controller.level == level and controller.round_in_level == round_number,
 				"level %d, round %d" % [level, round_number])
+			if level in [4, 7] and round_number == 1:
+				_check(controller.checkpoint_level == level and controller.checkpoint_score == expected_score,
+					"entering level %d saves its first round and the incoming score" % level)
+				_check_checkpoint_rollback(expected_score)
+			if level in [2, 4, 6] and round_number == 3:
+				var before_loss := controller.lives
+				controller._on_player_fell()
+				_check(controller.lives == before_loss - 1 and controller.score == expected_score,
+					"failing a recovery round costs one life and no points")
+				controller._process(controller.fall_retry_seconds)
+			var expected_lives := controller.lives
 			if level == 3 and round_number == 1:
 				await _play_sprint_tutorial()
 			else:
@@ -65,6 +82,7 @@ func _run() -> void:
 				if level == 7 and round_number in [1, 3]:
 					# Miss target two in both the two-step round and the three-step round.
 					await _play_sequence(1)
+					expected_lives -= 1
 					await _wait_for_fall_and_retry()
 					_check(controller.lives == (2 if round_number == 1 else 1) and controller.score == expected_score,
 						"one life spent and no partial score for an incorrect sequence")
@@ -76,10 +94,16 @@ func _run() -> void:
 					await _stand_on(_find_tile(controller.target_color_id, true))
 					controller._process(controller.move_seconds)
 			expected_score += POINTS[round_number - 1]
+			if round_number == 3 and level in [2, 4, 6]:
+				expected_lives = mini(3, expected_lives + 1)
 			_check(controller.result != null and controller.result.passed and controller.score == expected_score,
 				"a win brings the total to %d" % expected_score)
+			_check(controller.phase == RoundController.Phase.RESULT and controller.lives == expected_lives,
+				"level %d round %d awards the correct lives at the win screen" % [level, round_number])
+			controller._finish_round(RoundController.Result.Reason.CORRECT)
 			controller._process(0.05)
-			_check(controller.score == expected_score, "the result can be displayed repeatedly without scoring again")
+			_check(controller.score == expected_score and controller.lives == expected_lives,
+				"repeated win resolution cannot add another life or score")
 			controller._process(controller.seconds_remaining)
 	_check(controller.endless_round == 4 and controller.score == 900, "three endless wins earn 100 points and advance to round four")
 	_enter_move(controller.mode_level)
@@ -91,6 +115,8 @@ func _run() -> void:
 	await _wait_for_fall_and_retry()
 	_check(controller.phase == RoundController.Phase.GAME_OVER and controller.score == 900 and controller.lives == 0,
 		"third failure ends the run and preserves its score")
+	_check(saved_levels == [4, 7] and not controller.can_continue_from_checkpoint() and not controller.continue_from_checkpoint(),
+		"only levels four and seven checkpoint once each and endless defeat ends the run")
 	controller._process(10.0)
 	_check(controller.phase == RoundController.Phase.GAME_OVER, "the final score stays on screen")
 	var replay_key := InputEventKey.new()
@@ -99,6 +125,7 @@ func _run() -> void:
 	root.push_input(replay_key)
 	_check(controller.phase == RoundController.Phase.INTRO and controller.level == 1 and controller.round_in_level == 1
 		and controller.lives == 3 and controller.score == 0, "replay starts a fresh campaign with its introduction")
+	_check(controller.checkpoint_level == 0 and controller.checkpoint_score == 0, "a new run forgets the previous checkpoints")
 	# A miss in the new mode must give the player another full memory and wait period.
 	controller.level = 5
 	controller.mode_level = 5
@@ -138,6 +165,9 @@ func _run() -> void:
 			await _play_sequence(wrong_index)
 	await _check_failure_fallback()
 	await _check_ring_failure()
+	_check_ring_replays()
+	await _check_variable_ring_outcomes()
+	await _check_ring_landings()
 	await _check_endless_draws()
 	controller.ready_seconds = 1.5
 	controller.start_round()
@@ -149,6 +179,47 @@ func _run() -> void:
 		await process_frame
 	print("Campaign: %d checks, %d failures." % [checks, failures])
 	quit(1 if failures else 0)
+
+
+func _spend_remaining_lives() -> void:
+	controller.confirm_level_intro()
+	for life in controller.lives:
+		controller._on_player_fell()
+		if controller.lives > 0:
+			controller._process(controller.fall_retry_seconds)
+
+
+func _check_checkpoint_rollback(saved_score: int) -> void:
+	var saved_level := controller.level
+	controller.confirm_level_intro()
+	for attempt in 2:
+		_check(not controller.can_continue_from_checkpoint(), "an active round cannot refill lives by loading")
+		if attempt == 1:
+			controller._on_player_fell()
+			controller._process(controller.fall_retry_seconds)
+			_check(controller.round_in_level == 1 and controller.checkpoint_score == saved_score and controller.lives == 2,
+				"retrying the checkpoint's first round keeps its snapshot and costs a life")
+		controller._finish_round(RoundController.Result.Reason.CORRECT)
+		controller._process(controller.seconds_remaining)
+		_check(controller.round_in_level == 2 and controller.score == saved_score + 30,
+			"the first round after a checkpoint pays once")
+		if attempt == 0:
+			for remaining_round in [2, 3]:
+				controller._finish_round(RoundController.Result.Reason.CORRECT)
+				_check(controller.lives == 3, "finishing a checkpoint level at full lives never adds a fourth")
+				controller._process(controller.seconds_remaining)
+			_check(controller.level == saved_level + 1 and controller.score == saved_score + 100,
+				"a full level of progress can be rolled back on defeat")
+		_spend_remaining_lives()
+		_check(controller.phase == RoundController.Phase.GAME_OVER and controller.can_continue_from_checkpoint(),
+			"campaign defeat offers the most recent checkpoint")
+		if not _check(controller.continue_from_checkpoint(), "checkpoint continue succeeds"):
+			return
+		_check(controller.level == saved_level and controller.mode_level == saved_level and controller.round_in_level == 1
+			and controller.phase == RoundController.Phase.READY and controller.lives == 3 and controller.score == saved_score,
+			"continuing restores the saved campaign level, mode, score and three lives")
+		_check(controller.result == null and not controller.auto_retry_pending and not controller.continue_from_checkpoint(),
+			"the new board clears the previous result and cannot consume a second continue click")
 
 
 func _check_ring_failure() -> void:
@@ -175,6 +246,181 @@ func _check_ring_failure() -> void:
 	_check(controller.level == 8 and controller.round_in_level == 2 and controller.ring_only
 		and arena.get_tile_at_position(player.global_position) == Vector2i(2, 4),
 		"a ring retry keeps its level, round and safe perimeter spawn")
+	var original := controller.tile_color_ids.duplicate()
+	_enter_move(8)
+	var target := controller.target_color_id
+	var old_cell := NO_CELL
+	for cell in RoundController.BoardGenerator.ring_cells(arena.grid_size):
+		if original[cell.y * arena.grid_size + cell.x] == target and arena.get_tile_color_id(cell) != target:
+			old_cell = cell
+			break
+	if not _check(old_cell != NO_CELL, "the target has an old location that becomes unsafe"):
+		return
+	await _stand_on(old_cell)
+	controller._process(controller.seconds_remaining - 0.01)
+	_check(controller.result == null and _full_gray_board(), "an old target still supports the player up to the deadline")
+	controller._process(controller.seconds_remaining)
+	_check(controller.result != null and controller.result.reason == RoundController.Result.Reason.WRONG_COLOR
+		and controller.score == 100 and controller.lives == 1, "staying at the memorized location misses the shifted target")
+	_check(_matches_result_collisions(target) and _surface_color(old_cell).is_equal_approx(arena.get_tile_color(old_cell)),
+		"the ring reveal uses the shifted colors and only shifted target tiles keep their collisions")
+	await _wait_for_tile_animation()
+	_check(_visible_matches(target) and not player.is_on_floor(), "the shifted target tiles remain visible while the old target drops")
+
+
+func _check_ring_replays() -> void:
+	var legacy_white_layout := PackedInt32Array([0, 8, 3, 8, 2, 8, -1, -1, -1, 8, 1, -1, -1, -1, 1, 8, -1, -1, -1, 8, 2, 8, 3, 8, 0])
+	for version in ["v5", "v6", "v7", "v8", "v9"]:
+		var code := "%s-5-4-317-8-1-8-0-1" % version
+		controller._initial_replay = RoundController.BoardReplay.parse(code, arena.get_color_ids().size())
+		controller.round_in_level = 1
+		controller.start_round()
+		controller.confirm_level_intro()
+		_check(controller.get_board_replay_code() == code, "ring replay round trip for " + version)
+		var original := controller.tile_color_ids.duplicate()
+		_check(original.count(SkyArena.WHITE_TILE_ID) == (0 if version == "v5" else 8), "white decoys for " + version)
+		if version in ["v6", "v7"]:
+			_check(original == legacy_white_layout, "the recorded 317 board for " + version + " still matches the original")
+		_check(controller.variable_ring_shift == (version in ["v8", "v9"]), "v8 and v9 choose a shift distance")
+		_check(controller.physical_ring_shift == (version == "v9"), "v9 counts each perimeter tile as a step")
+		if version in ["v7", "v8", "v9"]:
+			if version == "v7":
+				_check(controller.ring_shift_slots == 1, "the v7 replay preserves its single clockwise slot")
+			_enter_move(8)
+		else:
+			_check(controller.ring_shift_slots == 0, "a legacy stationary board has zero shift distance")
+			controller._process(controller.seconds_remaining)
+			controller._process(controller.seconds_remaining)
+			_check(controller.phase == RoundController.Phase.HIDE, "legacy ring hides without a shift in " + version)
+			controller._process(0.0)
+			_check(controller.phase == RoundController.Phase.MOVE and controller.tile_color_ids == original,
+				"legacy ring targets keep their positions in " + version)
+
+
+func _check_variable_ring_outcomes() -> void:
+	var original_seed := controller.replay_layout_seed
+	var tested_slots := {}
+	controller.lives = 9
+	var cells := RoundController.BoardGenerator.ring_cells(5)
+	for layout_seed in range(128):
+		controller.replay_layout_seed = layout_seed
+		controller.start_round()
+		var slots := controller.ring_shift_slots
+		if not _check(controller.physical_ring_shift and slots in range(1, 5), "campaign rings advance by one to four floor tiles"):
+			break
+		if tested_slots.has(slots):
+			continue
+		var original := controller.tile_color_ids.duplicate()
+		var code := controller.get_board_replay_code()
+		_check(code.begins_with("v9-"), "the current board exports a v9 replay")
+		for stay_at_old in [false, true]:
+			if stay_at_old:
+				controller._initial_replay = RoundController.BoardReplay.parse(code, arena.get_color_ids().size())
+				controller.start_round()
+				_check(controller.tile_color_ids == original and controller.ring_shift_slots == slots,
+					"replaying the board restores the same memory layout and the same distance")
+			var score_before := controller.score
+			var lives_before := controller.lives
+			_enter_move(8)
+			var target := controller.target_color_id
+			var old_index := -1
+			for i in cells.size():
+				var cell := cells[i]
+				if original[cell.y * arena.grid_size + cell.x] == target:
+					old_index = i
+					break
+			if not _check(old_index >= 0, "the revealed target was present before the shift"):
+				break
+			var dest_index := (old_index + slots) % cells.size()
+			await _stand_on(cells[old_index if stay_at_old else dest_index])
+			controller._process(controller.seconds_remaining)
+			_check(controller.result != null and controller.result.passed == (not stay_at_old)
+				and controller.score == score_before + (0 if stay_at_old else 30)
+				and controller.lives == lives_before - int(stay_at_old),
+				"only the shifted location wins and earns points at a distance of %d" % slots)
+			_check(_matches_result_collisions(target) and _surface_color(cells[dest_index]).is_equal_approx(arena.get_color(target)),
+				"the revealed safe tile and collision agree after a %d-slot shift" % slots)
+			await _wait_for_tile_animation()
+			_check(_visible_matches(target) and player.is_on_floor() == (not stay_at_old),
+				"the old location drops and the shifted target supports the player at a distance of %d" % slots)
+		tested_slots[slots] = true
+		if slots == 4:
+			for cell in cells:
+				controller.start_round()
+				controller._process(controller.seconds_remaining)
+				player.global_position = arena.get_tile_body(cell).global_position + Vector3.UP * 0.05
+				_check_ring_shift()
+		controller._initial_replay = RoundController.BoardReplay.parse(code.replace("v9-", "v8-"), arena.get_color_ids().size())
+		controller.start_round()
+		_check(controller.tile_color_ids == original and controller.ring_shift_slots == slots and not controller.physical_ring_shift,
+			"the same v8 seed keeps its memory layout and uses colored-slot distances")
+		_enter_move(8)
+		controller.level = RoundController.LAST_LEVEL + 1
+		controller.start_round()
+		_check(controller.physical_ring_shift and controller.ring_shift_slots == slots,
+			"an endless ring counts the same physical tile distance as a campaign ring")
+		_enter_move(8)
+		controller.level = RoundController.RING_LEVEL
+		if tested_slots.size() == 4:
+			break
+	_check(tested_slots.size() == 4, "all four distances occur and support correct and incorrect placements")
+	controller.replay_layout_seed = original_seed
+
+
+func _check_ring_landings() -> void:
+	var old_seed := controller.replay_layout_seed
+	controller.replay_layout_seed = 200887
+	controller.lives = 10
+	controller.start_round()
+	var corner := Vector2i(4, 0)
+	var inner := Vector2i(0, 2)
+	var white := Vector2i(4, 1)
+	var corner_center := arena.get_tile_body(corner).global_position
+	var seam := corner_center + Vector3.BACK * arena.tile_size * 0.5
+	var hole_edge := arena.get_tile_body(inner).global_position + Vector3.RIGHT * arena.tile_size * 0.5
+	var old_red := Vector2i(4, 2)
+	var old_red_center := arena.get_tile_body(old_red).global_position
+	var new_red := Vector2i(2, 4)
+	var new_red_center := arena.get_tile_body(new_red).global_position
+	var hit := RoundController.Result.Reason.CORRECT
+	var miss := RoundController.Result.Reason.WRONG_COLOR
+	await _check_ring_landing("red center", corner_center, true, corner, hit)
+	await _check_ring_landing("red side of seam", seam + Vector3.BACK * 0.004, true, corner, hit)
+	await _check_ring_landing("shared seam", seam + Vector3.BACK * arena.tile_gap * 0.5, true, corner, hit)
+	await _check_ring_landing("white side of seam", seam + Vector3.BACK * (arena.tile_gap - 0.004), true, white, miss)
+	await _check_ring_landing("inside white", seam + Vector3.BACK * (arena.tile_gap + 0.015), true, white, miss)
+	await _check_ring_landing("supported red edge above hole", hole_edge + Vector3.RIGHT * 0.08, true, inner, hit)
+	await _check_ring_landing("center of former red tile", old_red_center, true, old_red, miss)
+	await _check_ring_landing("airborne above red", corner_center + Vector3.UP * 2.0,
+		false, corner, RoundController.Result.Reason.AIRBORNE)
+	await _check_ring_landing("empty center hole", arena.to_global(Vector3.ZERO), false, NO_CELL, RoundController.Result.Reason.NO_TILE)
+	await _check_ring_landing("v9 four-tile landing at inner lip", new_red_center + Vector3.FORWARD * (arena.tile_size * 0.5 + 0.08),
+		true, new_red, hit, "v9")
+	await _check_ring_landing("v9 four-tile landing at shared seam", new_red_center + Vector3.RIGHT * ((arena.tile_size + arena.tile_gap) * 0.5),
+		true, new_red, hit, "v9")
+	await _check_ring_landing("v8 destination is wrong in v9", corner_center, true, corner, miss, "v9")
+	controller.replay_layout_seed = old_seed
+
+
+func _check_ring_landing(description: String, position: Vector3, grounded: bool, expected_cell: Vector2i,
+		expected_reason: int, version := "v8") -> void:
+	controller._initial_replay = RoundController.BoardReplay.parse(version + "-5-4-200887-8-1-8-0-1", arena.get_color_ids().size())
+	controller.start_round()
+	controller._process(controller.seconds_remaining)
+	controller._process(controller.seconds_remaining)
+	seed(2 if version == "v9" else 0) # Draw Red naturally in this replay at the default spawn.
+	controller._process(controller.seconds_remaining)
+	if not _check(controller.target_color_id == 0, "Red prompt for the landing regression"):
+		return
+	controller._process(controller.seconds_remaining - 0.2)
+	player.global_position = position + Vector3.UP * 0.08
+	player.velocity = Vector3.ZERO
+	for frame in 12:
+		await physics_frame
+	_check(player.is_on_floor() == grounded, "physics contact at the deadline: " + description)
+	controller._process(controller.seconds_remaining)
+	_check(controller.result != null and controller.result.reason == expected_reason
+		and controller.result.selected_tile == expected_cell, "deadline selects the supporting tile: " + description)
 
 
 func _check_failure_fallback() -> void:
@@ -253,7 +499,10 @@ func _check_endless_draws() -> void:
 					_enter_move(mode, false)
 					retried_lengths[count] = true
 		elif first_mode:
-			_check_ready_prompt()
+			if mode == RoundController.RING_LEVEL:
+				_enter_move(mode, false)
+			else:
+				_check_ready_prompt()
 		if seen_modes_by_position.size() == 15 and seen_lengths_by_position.size() == 6 and changes_by_position.size() == 3 and repeated:
 			break
 	_check(seen_modes_by_position.size() == 15 and changes_by_position.size() == 3 and repeated,
@@ -381,7 +630,10 @@ func _enter_move(mode: int, try_new_start := true) -> void:
 				break
 		_check(not expected_after_move.is_empty(), "fixture moved to a new route during memory")
 	_check_sequence_hidden()
-	controller._process(timers.x)
+	if mode == RoundController.RING_LEVEL:
+		_check_ring_shift()
+	else:
+		controller._process(timers.x)
 	if mode == 5:
 		for displayed in [3, 2, 1]:
 			_check_wait(displayed)
@@ -390,7 +642,7 @@ func _enter_move(mode: int, try_new_start := true) -> void:
 		controller._process(0.99)
 		_check_wait(1)
 		controller._process(controller.seconds_remaining)
-	else:
+	elif mode != RoundController.RING_LEVEL:
 		_check(controller.phase == RoundController.Phase.HIDE, "a hidden-board frame precedes the target prompt")
 		_check_sequence_hidden()
 		controller._process(0.0)
@@ -415,6 +667,52 @@ func _enter_move(mode: int, try_new_start := true) -> void:
 				var label := step.get_child(1) as Label
 				var expected_name := controller.get_target_name(controller.target_sequence[index])
 				_check(label.text.ends_with(expected_name) and not label.text.begins_with("✓"), "fresh ordered color label")
+
+
+func _check_ring_shift() -> void:
+	var cells := RoundController.BoardGenerator.ring_cells(arena.grid_size)
+	var original := controller.tile_color_ids.duplicate()
+	var slots := controller.ring_shift_slots
+	if not _check(slots in range(1, 5), "the hidden ring advances by the announced distance"):
+		return
+	var duration := controller.ring_shift_duration()
+	_check(is_equal_approx(duration, [1.6, 2.02, 2.44, 2.86][slots - 1]),
+		"the animation grants the expected time for %d slots" % slots)
+	var bodies: Array[StaticBody3D] = []
+	for cell in cells:
+		bodies.append(arena.get_tile_body(cell))
+	var start := player.global_position
+	controller._process(controller.seconds_remaining)
+	for tick in 2:
+		_check(controller.phase == RoundController.Phase.SHIFT and not controller.movement_allowed
+			and not player.controls_enabled and _full_gray_board(), "the ring stays hidden, solid and locked during the shift")
+		_check(is_equal_approx(controller.seconds_remaining, duration * (1.0 - tick * 0.5)),
+			"the ring shift has its own clock")
+		_check_sequence_hidden()
+		controller._process(duration * 0.5)
+	var correct := true
+	var tiles_to_move := slots if controller.physical_ring_shift else slots * 2
+	for i in cells.size():
+		var source := cells[i]
+		var destination := cells[(i + tiles_to_move) % cells.size()]
+		var id := original[source.y * arena.grid_size + source.x]
+		if arena.get_tile_color_id(destination) != id or arena.get_tile_body(source) != bodies[i]:
+			correct = false
+		if id == SkyArena.WHITE_TILE_ID and (arena.get_tile_color_id(source) == id) != (tiles_to_move % 2 == 0):
+			correct = false
+		if controller.variable_ring_shift and id != SkyArena.WHITE_TILE_ID and arena.get_tile_color_id(source) == id:
+			correct = false
+	_check(correct and player.global_position.is_equal_approx(start),
+		"each color leaves its former tile and moves %d slots clockwise without moving the floor or player" % slots)
+	_check(target_row.is_visible_in_tree() and arena.get_active_color_ids().has(controller.target_color_id)
+		and controller.target_color_id != SkyArena.WHITE_TILE_ID, "the shift ends with a visible, nonwhite target")
+	if slots == 4:
+		var current := cells.find(arena.get_tile_at_position(player.global_position))
+		var reachable := false
+		for offset in range(-4, 5):
+			if arena.get_tile_color_id(cells[posmod(current + offset, cells.size())]) == controller.target_color_id:
+				reachable = true
+		_check(current >= 0 and reachable, "the four-slot shift offers a target within four perimeter tiles of the player's position")
 
 
 func _check_wait(displayed: int) -> void:

@@ -71,6 +71,8 @@ func _run() -> void:
 	await _test_sequence_pause()
 	await _test_lives_summary()
 	await _test_airborne_fallback()
+	await _test_ring_failure_feedback()
+	await _test_checkpoint_menu()
 	await _test_tutorial()
 	completed = true
 	await _finish()
@@ -287,6 +289,35 @@ func _fixture(level: int, round_number: int = 1) -> void:
 	controller.set_process(false)
 	await _frames(20)
 
+func _test_ring_failure_feedback() -> void:
+	for reason in [RoundController.Result.Reason.WRONG_COLOR, RoundController.Result.Reason.NO_TILE, RoundController.Result.Reason.AIRBORNE]:
+		await _fixture(RoundController.RING_LEVEL)
+		_enter_move()
+		var controller := app.round_controller
+		var arena: SkyArena = app.game.get_node("Arena")
+		var white_index := controller.tile_color_ids.find(SkyArena.WHITE_TILE_ID)
+		var white_cell := Vector2i(white_index % arena.grid_size, white_index / arena.grid_size)
+		var white_tile := arena.get_tile_body(white_cell)
+		var detail := ""
+		match reason:
+			RoundController.Result.Reason.WRONG_COLOR:
+				app.player.global_position = white_tile.global_position + Vector3.UP * 0.12
+				detail = "Stood on White"
+			RoundController.Result.Reason.NO_TILE:
+				app.player.global_position = arena.to_global(Vector3.UP)
+				detail = "Off the tiles at time-up"
+			RoundController.Result.Reason.AIRBORNE:
+				app.player.global_position = white_tile.global_position + Vector3.UP * 4.0
+				detail = "In the air at time-up"
+		app.player.velocity = Vector3.ZERO
+		await _frames(12)
+		var target := controller.get_target_name(controller.target_color_id)
+		controller._process(controller.seconds_remaining)
+		var feedback: Label = app.game.get_node("HUD").feedback
+		_check(controller.result.reason == reason and feedback.is_visible_in_tree()
+			and feedback.text == "Needed %s · %s · 2 lives left" % [target, detail],
+			"Ring deadline feedback identifies the target, standing condition, and lives: " + detail)
+
 func _enter_move() -> void:
 	app.round_controller.confirm_level_intro()
 	for step in 4:
@@ -294,6 +325,48 @@ func _enter_move() -> void:
 			return
 		app.round_controller._process(app.round_controller.seconds_remaining)
 	_check(false, "The fixture reaches the MOVE phase.")
+
+func _test_checkpoint_menu() -> void:
+	app.new_game()
+	var controller := app.round_controller
+	controller.set_process(false)
+	# Complete three levels, then earn another 60 points after the Level 4 checkpoint.
+	for cleared_round in 11:
+		controller.confirm_level_intro()
+		controller._finish_round(RoundController.Result.Reason.CORRECT)
+		controller.restart_round()
+	_check(controller.level == 4 and controller.checkpoint_score == 300 and controller.score == 360
+		and app.cleared == 11, "The checkpoint captures progress before the next two clears.")
+	for life in controller.lives:
+		controller._on_player_fell()
+		if controller.lives > 0:
+			controller._process(controller.fall_retry_seconds)
+	await _frames(3)
+	var buttons := app.body.find_children("*", "Button", false, false)
+	_check(app.page == "results" and buttons.size() == 3 and buttons[0].text == "Continue from Level 4"
+		and buttons[1].text == "Play again" and buttons[2].text == "Main menu",
+		"Campaign game over offers the latest checkpoint first, alongside a fresh run and the main menu.")
+	if buttons.is_empty() or buttons[0].text != "Continue from Level 4":
+		return
+	var failed_attempts := app.failures
+	var active_time := app.elapsed
+	buttons[0].pressed.emit()
+	buttons[0].pressed.emit()
+	_check(app.page == "play" and app.session_active and app.player.mouse_captured and not paused
+		and app.round_controller == controller and controller.level == 4 and controller.round_in_level == 1
+		and controller.lives == 3 and controller.score == 300 and app.cleared == 9,
+		"Continue resumes the same run at Level 4 with saved progress and three lives even after a double click.")
+	_check(app.streak == 0 and app.failures == failed_attempts and app.elapsed == active_time,
+		"Continue preserves total failures and elapsed play time and starts a fresh streak.")
+	controller._finish_round(RoundController.Result.Reason.CORRECT)
+	_check(controller.score == 330 and app.cleared == 10 and app.preferences.best_round == 11
+		and app.preferences.best_score == 360, "Replaying a previously cleared round cannot inflate high scores or cleared rounds.")
+	app.show_menu("pause")
+	app.show_menu("results")
+	buttons = app.body.find_children("*", "Button", false, false)
+	_check(buttons.size() == 2 and buttons[0].text == "Play again", "Ending a run by choice keeps the ordinary results menu.")
+	buttons[0].pressed.emit()
+	_check(app.round_controller.checkpoint_level == 0 and app.cleared == 0, "Play again starts without the previous run's checkpoint.")
 
 func _stand_on_target() -> void:
 	var arena: SkyArena = app.game.get_node("Arena")

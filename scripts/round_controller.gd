@@ -16,7 +16,14 @@ const LAST_LEVEL := RING_LEVEL
 const FAILURE_FALL_TIMEOUT := 2.5
 const ENDLESS_HINT_EXTRA_SECONDS := 2.0
 const WAIT_SECONDS := 3.0
+const RING_SHIFT_SECONDS := 1.6
+const RING_LANDING_HOLD := 0.25
+const EXTRA_SLOT_SECONDS := 0.42
+const MAX_RING_SHIFT_SLOTS := 4
+const RING_SPRINT_RANGE := 4 # Perimeter tiles comfortably reachable in three seconds.
 const POINTS_PER_ROUND := [30, 30, 40]
+const HEAL_AFTER_LEVELS := [2, 4, 6]
+const CHECKPOINT_LEVELS := [4, 7]
 
 class Result:
 	extends RefCounted
@@ -28,6 +35,7 @@ class Result:
 	var reason: Reason
 	var memorize_elapsed: float
 	var move_elapsed: float
+	var life_restored := false
 
 	var passed: bool:
 		get:
@@ -38,11 +46,12 @@ class Result:
 			return memorize_elapsed + move_elapsed
 
 
-enum Phase { READY, MEMORIZE, HIDE, MOVE, CHECK, RESULT, GAME_OVER, WAIT, INTRO }
+enum Phase { READY, MEMORIZE, HIDE, MOVE, CHECK, RESULT, GAME_OVER, WAIT, INTRO, SHIFT }
 
 signal state_changed
 signal sequence_step_completed
 signal round_finished(result: Result)
+signal checkpoint_reached
 signal restart_countdown_changed(seconds_left: float)
 
 @export_group("Round settings")
@@ -70,9 +79,11 @@ var sequence_length: int:
 		if level > LAST_LEVEL:
 			return _endless_sequence_length
 		return 3 if round_in_level == ROUNDS_PER_LEVEL else 2
-var _starting_lives := 99 if "--playtest-99-lives" in OS.get_cmdline_user_args() else STARTING_LIVES
-var lives := _starting_lives
+var lives := STARTING_LIVES
 var score := 0
+var checkpoint_level := 0
+var checkpoint_score := 0
+var just_reached_checkpoint := false
 var seconds_remaining := 0.0
 var target_color_id := -1
 var target_sequence := PackedInt32Array()
@@ -108,6 +119,19 @@ var _fall_retry_remaining := -1.0
 var _failure_fall_remaining := -1.0
 var _skip_sprint_tutorial := false
 var _ring_only := false
+var ring_decoy_id := -1
+var shifting_ring := false
+var variable_ring_shift := false
+var physical_ring_shift := false
+var ring_shift_slots: int:
+	get:
+		if variable_ring_shift:
+			return 1 + last_layout_seed % MAX_RING_SHIFT_SLOTS
+		return 1 if shifting_ring else 0
+var ring_shift_tile_steps: int:
+	get:
+		# Older replays counted only colored slots, skipping the white tile between them.
+		return ring_shift_slots if physical_ring_shift else ring_shift_slots * 2
 var _routes_by_start := {}
 var _introduced_levels := {}
 var _arena: SkyArena
@@ -169,15 +193,21 @@ func start_round() -> void:
 	completed_steps = 0
 	memorize_elapsed = 0.0
 	move_elapsed = 0.0
+	just_reached_checkpoint = round_in_level == 1 and level in CHECKPOINT_LEVELS and level > checkpoint_level
+	if just_reached_checkpoint:
+		checkpoint_level = level
+		checkpoint_score = score
 	_generate_layout()
 	var center := floori(grid_size * 0.5)
-	_arena.apply_layout(grid_size, tile_color_ids)
+	_arena.apply_layout(grid_size, tile_color_ids, ring_decoy_id)
 	var spawn_row := grid_size - 1 if sprint_tutorial or _ring_only else center
 	var spawn_tile := _arena.get_tile_body(Vector2i(center, spawn_row))
 	_player.spawn_point = spawn_tile.global_position + Vector3.UP * 0.12
 	_player.reset_to_spawn()
 	var needs_intro := level <= LAST_LEVEL and round_in_level == 1 and not _introduced_levels.has(level)
 	_change_phase(Phase.INTRO if needs_intro else Phase.READY)
+	if just_reached_checkpoint:
+		checkpoint_reached.emit()
 
 
 func confirm_level_intro() -> bool:
@@ -195,13 +225,32 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 
 
+func can_continue_from_checkpoint() -> bool:
+	return phase == Phase.GAME_OVER and lives == 0 and checkpoint_level > 0 and level <= LAST_LEVEL
+
+
+func continue_from_checkpoint() -> bool:
+	if not can_continue_from_checkpoint():
+		return false
+	level = checkpoint_level
+	mode_level = level
+	round_in_level = 1
+	lives = STARTING_LIVES
+	score = checkpoint_score
+	_configure_level()
+	start_round()
+	return true
+
+
 func restart_round() -> void:
 	if phase == Phase.GAME_OVER:
 		level = 1
 		round_in_level = 1
 		mode_level = 1
-		lives = _starting_lives
+		lives = STARTING_LIVES
 		score = 0
+		checkpoint_level = 0
+		checkpoint_score = 0
 		_skip_sprint_tutorial = false
 		_ring_only = false
 		_endless_sequence_length = 0
@@ -261,7 +310,19 @@ func _process(delta: float) -> void:
 			seconds_remaining = maxf(0.0, seconds_remaining - delta)
 			memorize_elapsed = memorize_seconds - seconds_remaining
 			if seconds_remaining == 0.0:
-				_change_phase(Phase.WAIT if mode_level == WAIT_LEVEL else Phase.HIDE)
+				if shifting_ring:
+					_change_phase(Phase.SHIFT)
+				else:
+					_change_phase(Phase.WAIT if mode_level == WAIT_LEVEL else Phase.HIDE)
+				return
+		Phase.SHIFT:
+			seconds_remaining = maxf(0.0, seconds_remaining - delta)
+			var duration := ring_shift_duration()
+			var progress := minf(1.0, (duration - seconds_remaining) / (duration - RING_LANDING_HOLD))
+			_arena.show_ring_shift(progress, ring_shift_slots, ring_shift_tile_steps)
+			if seconds_remaining == 0.0:
+				tile_color_ids = _arena.shift_ring_colors(tile_color_ids, ring_decoy_id, ring_shift_tile_steps)
+				_change_phase(Phase.MOVE)
 				return
 		Phase.WAIT:
 			seconds_remaining = maxf(0.0, seconds_remaining - delta)
@@ -301,6 +362,8 @@ func _process(delta: float) -> void:
 
 
 func _change_phase(next_phase: Phase) -> void:
+	if phase == Phase.SHIFT:
+		_arena.hide_ring_shift()
 	phase = next_phase
 	seconds_remaining = 0.0
 	match phase:
@@ -320,6 +383,11 @@ func _change_phase(next_phase: Phase) -> void:
 			_set_movement_allowed(mode_level != FROZEN_LEVEL)
 			seconds_remaining = memorize_seconds
 			_arena.set_colors_visible(true)
+		Phase.SHIFT:
+			_set_movement_allowed(false)
+			_arena.set_colors_visible(false)
+			seconds_remaining = ring_shift_duration()
+			_arena.show_ring_shift(0.0, ring_shift_slots, ring_shift_tile_steps)
 		Phase.HIDE, Phase.WAIT:
 			_set_movement_allowed(false)
 			_arena.set_colors_visible(false)
@@ -337,6 +405,8 @@ func _change_phase(next_phase: Phase) -> void:
 				target_color_id = target_sequence[0]
 			else:
 				var colors := _arena.get_active_color_ids()
+				if variable_ring_shift and ring_shift_slots == MAX_RING_SHIFT_SLOTS:
+					colors = _reachable_ring_colors()
 				target_color_id = colors[randi_range(0, colors.size() - 1)]
 		Phase.CHECK:
 			_set_movement_allowed(false)
@@ -348,7 +418,7 @@ func _change_phase(next_phase: Phase) -> void:
 			seconds_remaining = 2.0 if result.passed else 0.0
 			_failure_fall_remaining = -1.0 if result.passed else FAILURE_FALL_TIMEOUT
 			_arena.set_colors_visible(true)
-			if mode_level == SEQUENCE_LEVEL and result.reason == Result.Reason.WRONG_COLOR:
+			if (shifting_ring or mode_level == SEQUENCE_LEVEL) and result.reason == Result.Reason.WRONG_COLOR:
 				_arena.keep_matching_tiles(target_color_id, _player)
 			else:
 				_arena.keep_matching_tiles(target_color_id if result.passed else -1)
@@ -361,7 +431,7 @@ func _change_phase(next_phase: Phase) -> void:
 
 
 func _check_standing_tile() -> void:
-	var tile := _arena.get_tile_at_position(_player.global_position)
+	var tile := _arena.get_standing_ring_tile(_player, target_color_id) if shifting_ring else _arena.get_tile_at_position(_player.global_position)
 	var color_id := color_id_at(tile)
 	var reason := Result.Reason.CORRECT
 	if color_id == -1:
@@ -383,6 +453,24 @@ func _check_standing_tile() -> void:
 	sequence_step_completed.emit()
 
 
+func ring_shift_duration() -> float:
+	return RING_SHIFT_SECONDS + EXTRA_SLOT_SECONDS * (ring_shift_slots - 1)
+
+
+func _reachable_ring_colors() -> PackedInt32Array:
+	var ring := BoardGenerator.ring_cells(grid_size)
+	var start := ring.find(_arena.get_nearest_tile(_player.global_position))
+	if start < 0:
+		return _arena.get_active_color_ids()
+	var choices := PackedInt32Array()
+	for offset in range(-RING_SPRINT_RANGE, RING_SPRINT_RANGE + 1):
+		var cell := ring[posmod(start + offset, ring.size())]
+		var color_id := color_id_at(cell)
+		if color_id != ring_decoy_id and not choices.has(color_id):
+			choices.append(color_id)
+	return choices
+
+
 func _tick_restart_countdown(remaining: float, delta: float) -> float:
 	var seconds_left := maxf(remaining - delta, 0.0)
 	if remaining > 0.0:
@@ -396,11 +484,19 @@ func _generate_layout() -> void:
 	color_count = clampi(color_count, 1, palette.size())
 	last_layout_seed = replay_layout_seed if replay_layout_seed >= 0 else _layout_seeds.randi()
 	sprint_tutorial = level == SPRINT_UNLOCK_LEVEL and round_in_level == 1 and not _skip_sprint_tutorial
+	ring_decoy_id = SkyArena.WHITE_TILE_ID if mode_level == RING_LEVEL else -1
+	shifting_ring = mode_level == RING_LEVEL
+	variable_ring_shift = shifting_ring
+	physical_ring_shift = shifting_ring
 	if _initial_replay != null:
 		grid_size = _initial_replay.side
 		color_count = _initial_replay.color_count
 		last_layout_seed = _initial_replay.layout_seed
 		_ring_only = _initial_replay.ring_only
+		ring_decoy_id = SkyArena.WHITE_TILE_ID if _initial_replay.white_ring else -1
+		shifting_ring = _initial_replay.shifting_ring
+		variable_ring_shift = _initial_replay.variable_ring_shift
+		physical_ring_shift = _initial_replay.physical_ring_shift
 		# Keep ordinary replays of level 3 round 1 on their recorded board.
 		_skip_sprint_tutorial = sprint_tutorial and not _initial_replay.sprint_tutorial
 		sprint_tutorial = _initial_replay.sprint_tutorial
@@ -417,7 +513,8 @@ func _generate_layout() -> void:
 		tile_color_ids = route["layout"]
 		_routes_by_start = route["routes"]
 	else:
-		tile_color_ids = BoardGenerator.generate(grid_size, palette, color_count, last_layout_seed, _ring_only)
+		tile_color_ids = BoardGenerator.generate(grid_size, palette, color_count, last_layout_seed,
+				_ring_only, ring_decoy_id, ring_shift_slots)
 
 
 func get_board_replay_code() -> String:
@@ -426,6 +523,10 @@ func get_board_replay_code() -> String:
 	replay.round_in_level = round_in_level
 	replay.mode_level = mode_level
 	replay.ring_only = _ring_only
+	replay.white_ring = ring_decoy_id >= 0
+	replay.shifting_ring = shifting_ring
+	replay.variable_ring_shift = variable_ring_shift
+	replay.physical_ring_shift = physical_ring_shift
 	if level > LAST_LEVEL and mode_level == SEQUENCE_LEVEL:
 		replay.sequence_length = sequence_length
 	return replay.code()
@@ -450,6 +551,9 @@ func _finish_round(reason: Result.Reason, tile: Vector2i = Vector2i(-1, -1)) -> 
 	result.move_elapsed = move_elapsed
 	if result.passed:
 		score += POINTS_PER_ROUND[round_in_level - 1]
+		if round_in_level == ROUNDS_PER_LEVEL and level in HEAL_AFTER_LEVELS and lives < STARTING_LIVES:
+			lives += 1
+			result.life_restored = true
 	else:
 		lives -= 1
 	_change_phase(Phase.RESULT)

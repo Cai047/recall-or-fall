@@ -6,7 +6,7 @@ A third-person color-memory game for Godot 4.7.2. Open `project.godot` and run t
 
 Move with WASD or the arrow keys, look with the mouse, and hold Shift to sprint after Level 3 unlocks it. Esc opens pause. Controls, mouse sensitivity, music, effects and graphics quality are adjustable in Settings. There is no jump action. R can continue after a successful round; failures retry automatically while lives remain.
 
-Each level has three rounds worth 30, 30 and 40 points. A new run starts with three lives. Targets are checked when their countdown ends: reach the right tile and remain grounded. An intermediate sequence target does not award points; only completing the whole round does.
+Each level has three rounds worth 30, 30 and 40 points. You start with three shared lives. Finishing Level 2, 4 or 6 restores one life, up to three. When the countdown ends, you must be standing on the right tile. You earn points when you complete the whole round.
 
 | Level | Rule |
 | --- | --- |
@@ -17,12 +17,14 @@ Each level has three rounds worth 30, 30 and 40 points. A new run starts with th
 | 5 | Delayed Recall: memorize, wait 3 seconds without seeing a target, then move. |
 | 6 | Close Shades: distinguish four similar warm colors. |
 | 7 | Color Sequence: two targets in rounds 1–2, three in round 3; each has its own 3-second deadline. |
-| 8 | Ring Board: a 5×5 perimeter surrounds an empty 3×3 center. Follow the outer ring. |
-| Endless | After Level 8, each round randomly chooses a rule from Levels 4–8. Lives and score carry over; there is no final round. |
+| 8 | Memorize the colors around the 5×5 ring. Half of the tiles are white decoys. When the colors disappear, follow the arrow clockwise by 1–4 tiles, counting white tiles too. Then move to the target color’s new spot. |
+| Endless | After Level 8, each round draws one rule from Levels 4–8, including the shifting ring. Lives and score carry over. Your last life ends the run. |
 
 The first round of each campaign level opens a level introduction. Read the rule, then press Space to start: the character stays still, board colors and targets stay hidden, and no countdown or active run time passes while reading. Space is reserved for this confirmation. Each introduction appears once per level per run; rounds 2–3 and failed-attempt retries continue automatically.
 
-After confirmation, normal preparation lasts its full 2 seconds with movement available; the sprint lesson holds the player until its start. Level 3 explains sprinting in its introduction and does not show a second teaching card. Endless preparation lasts 4 seconds to read the sampled rule and always begins automatically, without Space confirmation. The HUD identifies movement restrictions, target order, remaining time, lives and score. Losing the final life opens Run Summary after the fall feedback. Play again starts a fresh run with the saved settings and best score retained.
+After confirmation, normal preparation lasts its full 2 seconds with movement available; the sprint lesson holds the player until its start. Level 3 explains sprinting in its introduction and does not show a second teaching card. Endless preparation lasts 4 seconds to read the sampled rule and always begins automatically, without Space confirmation. The HUD identifies movement restrictions, target order, remaining time, lives and score.
+
+Starting Level 4 or 7 saves a checkpoint for the current run. If you run out of lives during the campaign, Run Summary lets you continue from your latest checkpoint with three lives and the score you had when you reached it. **Play again** starts a fresh run and keeps your settings and best score.
 
 Central hints use outlined text without a background panel. They sit 24 pixels lower than the previous HUD; target swatches, text and timers are approximately 18% larger, with a compact sequence layout for narrow viewports.
 

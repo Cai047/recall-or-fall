@@ -11,6 +11,10 @@ const SPRINT_LEVEL := 3
 const CAMPAIGN_VERSION := "v3"
 const SEQUENCE_VERSION := "v4"
 const CURRENT_VERSION := "v5"
+const WHITE_RING_VERSION := "v6"
+const SHIFTING_RING_VERSION := "v7"
+const VARIABLE_RING_VERSION := "v8"
+const PHYSICAL_RING_VERSION := "v9"
 const SEQUENCE_LEVEL := 7
 const RING_LEVEL := 8
 const LAST_LEVEL := RING_LEVEL
@@ -25,6 +29,10 @@ var round_in_level := 1
 var mode_level := 1
 var sequence_length := 0
 var ring_only := false
+var white_ring := false
+var shifting_ring := false
+var variable_ring_shift := false
+var physical_ring_shift := false
 
 
 func _init(board_side: int, active_colors: int, seed_value: int, is_sprint_tutorial: bool = false) -> void:
@@ -43,7 +51,17 @@ func code() -> String:
 	if level == 1 and round_in_level == 1 and not ring_only:
 		return "%s-%d-%d-%d" % [VERSION, side, color_count, layout_seed]
 	if level >= RING_LEVEL or ring_only:
-		return "%s-%d-%d-%d-%d-%d-%d-%d-%d" % [CURRENT_VERSION, side, color_count, layout_seed, level, round_in_level, mode_level, sequence_length, int(ring_only)]
+		var version := CURRENT_VERSION
+		if ring_only and mode_level == RING_LEVEL:
+			if physical_ring_shift:
+				version = PHYSICAL_RING_VERSION
+			elif variable_ring_shift:
+				version = VARIABLE_RING_VERSION
+			elif shifting_ring:
+				version = SHIFTING_RING_VERSION
+			elif white_ring:
+				version = WHITE_RING_VERSION
+		return "%s-%d-%d-%d-%d-%d-%d-%d-%d" % [version, side, color_count, layout_seed, level, round_in_level, mode_level, sequence_length, int(ring_only)]
 	return "%s-%d-%d-%d-%d-%d-%d" % [CAMPAIGN_VERSION, side, color_count, layout_seed, level, round_in_level, mode_level]
 
 
@@ -52,7 +70,7 @@ static func parse(value: String, palette_size: int) -> RefCounted:
 	var legacy := parts.size() == 4 and parts[0] in [VERSION, SPRINT_VERSION]
 	var campaign := parts.size() == 7 and parts[0] in ["v2", CAMPAIGN_VERSION]
 	var explicit_sequence := parts.size() == 8 and parts[0] == SEQUENCE_VERSION
-	var current := parts.size() == 9 and parts[0] == CURRENT_VERSION
+	var current := parts.size() == 9 and parts[0] in [CURRENT_VERSION, WHITE_RING_VERSION, SHIFTING_RING_VERSION, VARIABLE_RING_VERSION, PHYSICAL_RING_VERSION]
 	if not legacy and not campaign and not explicit_sequence and not current:
 		return null
 	var values := PackedInt64Array()
@@ -89,6 +107,12 @@ static func parse(value: String, palette_size: int) -> RefCounted:
 		if values[7] not in [0, 1]:
 			return null
 		board.ring_only = values[7] == 1
+		board.physical_ring_shift = parts[0] == PHYSICAL_RING_VERSION
+		board.variable_ring_shift = board.physical_ring_shift or parts[0] == VARIABLE_RING_VERSION
+		board.shifting_ring = board.variable_ring_shift or parts[0] == SHIFTING_RING_VERSION
+		board.white_ring = board.shifting_ring or parts[0] == WHITE_RING_VERSION
+		if board.white_ring and board.mode_level != RING_LEVEL:
+			return null
 		if board.mode_level == RING_LEVEL and not board.ring_only:
 			return null
 	if board.ring_only:
