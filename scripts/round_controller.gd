@@ -11,11 +11,13 @@ const FROZEN_LEVEL := 4
 const WAIT_LEVEL := 5
 const WARM_LEVEL := 6
 const SEQUENCE_LEVEL := 7
-const LAST_LEVEL := SEQUENCE_LEVEL
 const RING_LEVEL := BoardReplay.RING_LEVEL
+const LAST_LEVEL := RING_LEVEL
 const ENDLESS_HINT_EXTRA_SECONDS := 2.0
 const WAIT_SECONDS := 3.0
 const POINTS_PER_ROUND := [30, 30, 40]
+
+const ENDLESS_VARIATIONS := [FROZEN_LEVEL, WAIT_LEVEL, WARM_LEVEL, SEQUENCE_LEVEL, RING_LEVEL]
 
 class Result:
 	extends RefCounted
@@ -64,9 +66,9 @@ var endless_round: int:
 		return maxi(0, (level - LAST_LEVEL - 1) * ROUNDS_PER_LEVEL + round_in_level)
 var sequence_length: int:
 	get:
-		if mode_level != SEQUENCE_LEVEL:
+		if not check_variation(SEQUENCE_LEVEL):
 			return 0
-		if level > LAST_LEVEL:
+		if _endless_sequence_length > 0:
 			return _endless_sequence_length
 		return 3 if round_in_level == ROUNDS_PER_LEVEL else 2
 var _starting_lives := 99 if "--playtest-99-lives" in OS.get_cmdline_user_args() else STARTING_LIVES
@@ -100,6 +102,7 @@ var _endless_sequence_length := 0
 var _fall_retry_remaining := -1.0
 var _skip_sprint_tutorial := false
 var _ring_only := false
+var _ring_layout_version := BoardGenerator.RING_LAYOUT_RANDOM
 var _routes_by_start := {}
 var _arena: SkyArena
 var _player: RecallPlayer
@@ -132,9 +135,9 @@ func initialize(arena: SkyArena, player: RecallPlayer, hud: CanvasLayer) -> void
 
 func _configure_level() -> void:
 	grid_size = 3 if mode_level == 1 else 4
-	_ring_only = level == RING_LEVEL
+	_ring_only = mode_level == RING_LEVEL
 	if _ring_only:
-		grid_size = BoardGenerator.MAX_SIDE
+		grid_size = BoardGenerator.WIDE_RING_SIDE if level == RING_LEVEL else BoardGenerator.MAX_SIDE
 	color_count = 3 if mode_level <= 2 else 4
 	match mode_level:
 		1:
@@ -143,12 +146,21 @@ func _configure_level() -> void:
 		2:
 			memorize_seconds = 2.0
 			move_seconds = 3.0
-		SEQUENCE_LEVEL:
-			memorize_seconds = 4.0
-			move_seconds = 3.0
-		_:
+		RING_LEVEL:
 			memorize_seconds = 3.0
+			move_seconds = 5.0
+		_:
+			if check_variation(SEQUENCE_LEVEL):
+				memorize_seconds = 4.0
+			else:
+				memorize_seconds = 3.0
 			move_seconds = 3.0
+
+
+func check_variation(variation_level: int) -> bool:
+	if variation_level == RING_LEVEL:
+		return _ring_only
+	return mode_level == variation_level
 
 
 func start_round() -> void:
@@ -167,6 +179,7 @@ func restart_round() -> void:
 		level = 1
 		round_in_level = 1
 		mode_level = 1
+		_endless_sequence_length = 0
 		lives = _starting_lives
 		score = 0
 		_skip_sprint_tutorial = false
@@ -184,17 +197,19 @@ func next_round() -> void:
 
 
 func _advance_round() -> void:
+	_ring_layout_version = BoardGenerator.RING_LAYOUT_RANDOM
 	if round_in_level < ROUNDS_PER_LEVEL:
 		round_in_level += 1
 	else:
 		level += 1
 		round_in_level = 1
 	if level > LAST_LEVEL:
-		mode_level = randi_range(FROZEN_LEVEL, LAST_LEVEL)
-		_endless_sequence_length = randi_range(2, 3) if mode_level == SEQUENCE_LEVEL else 0
+		mode_level = ENDLESS_VARIATIONS.pick_random()
+		_endless_sequence_length = randi_range(2, 3) if check_variation(SEQUENCE_LEVEL) else 0
 		_configure_level()
-	elif round_in_level == 1 or sprint_tutorial:
+	elif round_in_level == 1 or sprint_tutorial or mode_level != level:
 		mode_level = level
+		_endless_sequence_length = 0
 		_configure_level()
 
 
@@ -219,7 +234,7 @@ func _process(delta: float) -> void:
 			seconds_remaining = maxf(0.0, seconds_remaining - delta)
 			memorize_elapsed = memorize_seconds - seconds_remaining
 			if seconds_remaining == 0.0:
-				_change_phase(Phase.WAIT if mode_level == WAIT_LEVEL else Phase.HIDE)
+				_change_phase(Phase.WAIT if check_variation(WAIT_LEVEL) else Phase.HIDE)
 				return
 		Phase.WAIT:
 			seconds_remaining = maxf(0.0, seconds_remaining - delta)
@@ -237,7 +252,7 @@ func _process(delta: float) -> void:
 			move_elapsed += minf(delta, seconds_remaining)
 			seconds_remaining = maxf(0.0, seconds_remaining - delta)
 			if seconds_remaining == 0.0:
-				if mode_level == SEQUENCE_LEVEL:
+				if check_variation(SEQUENCE_LEVEL):
 					_check_standing_tile()
 				else:
 					_change_phase(Phase.CHECK)
@@ -274,7 +289,7 @@ func _change_phase(next_phase: Phase) -> void:
 			_player.reset_to_spawn()
 			_player.set_physics_process(_player.mouse_captured)
 		Phase.MEMORIZE:
-			_set_movement_allowed(mode_level != FROZEN_LEVEL)
+			_set_movement_allowed(not check_variation(FROZEN_LEVEL))
 			seconds_remaining = memorize_seconds
 			_arena.set_colors_visible(true)
 		Phase.HIDE, Phase.WAIT:
@@ -288,7 +303,7 @@ func _change_phase(next_phase: Phase) -> void:
 			if sprint_tutorial:
 				seconds_remaining = _sprint_tutorial_time()
 				target_color_id = tile_color_ids[0]
-			elif mode_level == SEQUENCE_LEVEL:
+			elif check_variation(SEQUENCE_LEVEL):
 				var start_tile := _arena.get_nearest_tile(_player.global_position)
 				target_sequence = _routes_by_start[start_tile]
 				target_color_id = target_sequence[0]
@@ -304,7 +319,7 @@ func _change_phase(next_phase: Phase) -> void:
 			_set_movement_allowed(false)
 			seconds_remaining = 2.0 if result.passed else 0.0
 			_arena.set_colors_visible(true)
-			if mode_level == SEQUENCE_LEVEL and result.reason == Result.Reason.WRONG_COLOR:
+			if check_variation(SEQUENCE_LEVEL) and result.reason == Result.Reason.WRONG_COLOR:
 				_arena.keep_matching_tiles(target_color_id, _player)
 			else:
 				_arena.keep_matching_tiles(target_color_id if result.passed else -1)
@@ -326,7 +341,7 @@ func _check_standing_tile() -> void:
 		reason = Result.Reason.AIRBORNE
 	elif color_id != target_color_id:
 		reason = Result.Reason.WRONG_COLOR
-	if reason != Result.Reason.CORRECT or mode_level != SEQUENCE_LEVEL:
+	if reason != Result.Reason.CORRECT or not check_variation(SEQUENCE_LEVEL):
 		_finish_round(reason, tile)
 		return
 	completed_steps += 1
@@ -347,7 +362,8 @@ func _tick_restart_countdown(remaining: float, delta: float) -> float:
 
 
 func _generate_layout() -> void:
-	grid_size = clampi(grid_size, BoardGenerator.MIN_SIDE, BoardGenerator.MAX_SIDE)
+	if not (_ring_only and grid_size == BoardGenerator.WIDE_RING_SIDE):
+		grid_size = clampi(grid_size, BoardGenerator.MIN_SIDE, BoardGenerator.MAX_SIDE)
 	var palette := _arena.get_color_ids()
 	color_count = clampi(color_count, 1, palette.size())
 	last_layout_seed = replay_layout_seed if replay_layout_seed >= 0 else _layout_seeds.randi()
@@ -357,23 +373,25 @@ func _generate_layout() -> void:
 		color_count = _initial_replay.color_count
 		last_layout_seed = _initial_replay.layout_seed
 		_ring_only = _initial_replay.ring_only
+		_ring_layout_version = _initial_replay.ring_layout_version
 		# Keep ordinary replays of level 3 round 1 on their recorded board.
 		_skip_sprint_tutorial = sprint_tutorial and not _initial_replay.sprint_tutorial
 		sprint_tutorial = _initial_replay.sprint_tutorial
 		_initial_replay = null
-	_arena.warm_palette = mode_level == WARM_LEVEL
+	_arena.warm_palette = check_variation(WARM_LEVEL)
 	if sprint_tutorial:
 		grid_size = BoardGenerator.MAX_SIDE
 		color_count = maxi(color_count, 3)
 		tile_color_ids = BoardGenerator.generate(grid_size, palette, color_count - 1, last_layout_seed)
 		for column in grid_size:
 			tile_color_ids[column] = palette[color_count - 1]
-	elif mode_level == SEQUENCE_LEVEL:
+	elif check_variation(SEQUENCE_LEVEL):
 		var route := SequenceRoute.build(grid_size, palette.slice(0, color_count), last_layout_seed, sequence_length, _ring_only)
 		tile_color_ids = route["layout"]
 		_routes_by_start = route["routes"]
 	else:
-		tile_color_ids = BoardGenerator.generate(grid_size, palette, color_count, last_layout_seed, _ring_only)
+		tile_color_ids = BoardGenerator.generate(
+			grid_size, palette, color_count, last_layout_seed, _ring_only, _ring_layout_version)
 
 
 func get_board_replay_code() -> String:
@@ -382,7 +400,8 @@ func get_board_replay_code() -> String:
 	replay.round_in_level = round_in_level
 	replay.mode_level = mode_level
 	replay.ring_only = _ring_only
-	if level > LAST_LEVEL and mode_level == SEQUENCE_LEVEL:
+	replay.ring_layout_version = _ring_layout_version
+	if _endless_sequence_length > 0 and check_variation(SEQUENCE_LEVEL):
 		replay.sequence_length = sequence_length
 	return replay.code()
 

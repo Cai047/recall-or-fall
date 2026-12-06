@@ -130,13 +130,13 @@ func update_capture_hint(captured: bool) -> void:
 func update_round(controller: Controller, target_color: Color, target_color_name: String) -> void:
 	var endless := controller.level > Controller.LAST_LEVEL
 	var show_ready := endless and controller.phase == Controller.Phase.READY
+	var mode_name := "Sprint Tutorial" if controller.sprint_tutorial else _mode_name(controller.mode_level)
 	var stage: String
 	if endless:
 		stage = "Endless · Round %d" % controller.endless_round
 		if not show_ready:
-			stage += " · " + _mode_name(controller.mode_level)
+			stage += " · " + mode_name
 	else:
-		var mode_name := "Sprint Tutorial" if controller.sprint_tutorial else _mode_name(controller.mode_level)
 		stage = "Level %d · %s    Round %d/%d" % [
 			controller.level, mode_name, controller.round_in_level, Controller.ROUNDS_PER_LEVEL]
 	_stats.text = "%s    Lives %d    Score %d" % [stage, controller.lives, controller.score]
@@ -158,7 +158,7 @@ func update_round(controller: Controller, target_color: Color, target_color_name
 			_instruction.text = _ready_hint(controller)
 			if show_ready:
 				_ready_heading.text = _phase.text
-				_ready_mode.text = _mode_name(controller.mode_level)
+				_ready_mode.text = mode_name
 				_ready_rule.text = _instruction.text
 		Controller.Phase.MEMORIZE:
 			_phase.text = "Memorize · %ds" % seconds
@@ -207,6 +207,7 @@ func _mode_name(mode: int) -> String:
 		Controller.WAIT_LEVEL: return "Delayed Recall"
 		Controller.WARM_LEVEL: return "Close Shades"
 		Controller.SEQUENCE_LEVEL: return "Color Sequence"
+		Controller.RING_LEVEL: return "Ring Board"
 	return "Single Target"
 
 
@@ -223,8 +224,9 @@ func _ready_hint(controller: Controller) -> String:
 		Controller.SEQUENCE_LEVEL:
 			if controller.level > Controller.LAST_LEVEL:
 				return "Find 2 or 3 colors in order."
-			var count := 3 if controller.round_in_level == Controller.ROUNDS_PER_LEVEL else 2
-			return "Find %d colors in order. Stand on each when its timer ends." % count
+			return "Find %d colors in order. Stand on each when its timer ends." % controller.sequence_length
+		Controller.RING_LEVEL:
+			return "Don't fall, plan accordingly."
 	return "Move to your starting spot."
 
 
