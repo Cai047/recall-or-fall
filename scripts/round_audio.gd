@@ -69,7 +69,7 @@ func _sync_round() -> void:
 			_play(_bank.move)
 	# In a color sequence the step chime marks a fresh timer. A tick here
 	# would replace it on the same audio player before it could be heard.
-	if phase != RoundController.Phase.MOVE or _round.mode_level == RoundController.SEQUENCE_LEVEL:
+	if phase != RoundController.Phase.MOVE or _round.check_variation(RoundController.SEQUENCE_LEVEL):
 		return
 	var second := ceili(_round.seconds_remaining)
 	if second == _last_second:
