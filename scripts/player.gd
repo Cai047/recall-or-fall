@@ -13,7 +13,6 @@ signal fell
 @export var walk_speed: float = 1.8
 @export var run_speed: float = 5.2
 @export var sprint_speed: float = 6.0
-# The game updates this flag from the current board size.
 @export var sprint_unlocked: bool = false:
 	set(value):
 		if sprint_unlocked == value:
@@ -41,6 +40,7 @@ signal fell
 @onready var animation_tree: AnimationTree = $AnimationTree
 
 var controls_enabled: bool = true
+var ui_managed: bool = false
 var mouse_captured: bool = false
 var locomotion_blend: float = 0.0
 var run_blend: float = 0.0
@@ -60,10 +60,18 @@ func _ready() -> void:
 	animation_tree.set("parameters/WalkSpeed/scale", walk_animation_speed)
 	animation_tree.set("parameters/RunSpeed/scale", run_animation_speed)
 	animation_tree.set("parameters/SprintSpeed/scale", sprint_animation_speed)
-	set_mouse_captured(true)
+	set_mouse_captured(not ui_managed)
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if (OS.get_cmdline_user_args().has("--debug-gameplay") and event is InputEventKey
+			and event.physical_keycode == KEY_N and event.pressed and not event.echo
+			and mouse_captured and not get_tree().paused and next_round_requested.has_connections()):
+		next_round_requested.emit()
+		get_viewport().set_input_as_handled()
+		return
+	if ui_managed:
+		return
 	if event.is_action_pressed("release_mouse"):
 		set_mouse_captured(false)
 		get_viewport().set_input_as_handled()
@@ -74,10 +82,6 @@ func _unhandled_input(event: InputEvent) -> void:
 			reset_requested.emit()
 		else:
 			reset_to_spawn()
-		get_viewport().set_input_as_handled()
-	elif (event is InputEventKey and event.physical_keycode == KEY_N
-			and event.pressed and not event.echo and next_round_requested.has_connections()):
-		next_round_requested.emit()
 		get_viewport().set_input_as_handled()
 
 

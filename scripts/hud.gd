@@ -1,204 +1,336 @@
 extends CanvasLayer
-## Presents the round state supplied by the controller.
 
 const Controller = preload("res://scripts/round_controller.gd")
 const Result = Controller.Result
+const INK := Color("edf4fa")
 const MUTED := Color("bdcfd7")
 const ACCENT := Color("f5d28c")
 const CHECKED := Color("adf0cf")
+const WAIT_COLOR := Color("b9d9ff")
+const FAILURE := Color("ffd0bb")
 
-var _capture_hint: Label
-var _controls: Label
-var _round_status: PanelContainer
-var _stats: Label
-var _phase: Label
+class LifeIcon:
+	extends Control
+	var filled := true
+	var flash_remaining := 0.0
+
+	func _ready() -> void:
+		custom_minimum_size = Vector2(30, 28)
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func set_filled(value: bool) -> void:
+		if filled == value:
+			return
+		if filled and not value:
+			flash_remaining = 0.8
+		filled = value
+		queue_redraw()
+
+	func _process(delta: float) -> void:
+		if flash_remaining > 0.0:
+			flash_remaining = maxf(0.0, flash_remaining - delta)
+			queue_redraw()
+
+	func _draw() -> void:
+		var points := PackedVector2Array([Vector2(15, 25), Vector2(3, 13), Vector2(2, 8), Vector2(5, 3), Vector2(11, 3), Vector2(15, 7), Vector2(19, 3), Vector2(25, 3), Vector2(28, 8), Vector2(27, 13)])
+		var tint := Color("f3b4a8") if filled else Color("46515e")
+		if flash_remaining > 0.0 and int(flash_remaining * 10.0) % 2 == 0:
+			tint = Color.WHITE
+		draw_colored_polygon(points, tint)
+		points.append(points[0])
+		draw_polyline(points, Color("f8e5dd") if filled else Color("a2aeba"), 1.5, true)
+
+var intro: Control
+var round_title: Label
+var status: VBoxContainer
+var phase_label: Label
+var target_row: HBoxContainer
+var target_swatch: ColorRect
+var target_name: Label
+var countdown: Label
+var feedback: Label
+var progress: Label
+var score_label: Label
+var score_gain: Label
+var _root: Control
+var _card: PanelContainer
+var _hearts: Array[LifeIcon] = []
+var _score_tween: Tween
 var _instruction: Label
-var _target_row: HBoxContainer
-var _target_swatch: ColorRect
-var _target_name: Label
-var _sequence_row: HBoxContainer
-var _sequence_steps: Array[HBoxContainer] = []
+var _controls: Label
+var _sprint_hint: Label
+var _stats: Label
 var _ready_overlay: CenterContainer
 var _ready_heading: Label
 var _ready_mode: Label
 var _ready_rule: Label
 var _wait_overlay: CenterContainer
 var _wait_countdown: Label
-var _game_over: CenterContainer
-var _final_score: Label
+var _target_row: HBoxContainer
+var _sequence_row: HBoxContainer
+var _sequence_steps: Array[HBoxContainer] = []
 var _round_mode := false
 var _sprint_unlocked := false
+var _previous_lives := -1
+var _previous_score := -1
+var _previous_phase := -1
+var _previous_round := ""
+var _first_mode := true
+var _seen_modes := {}
+var _endless_announced := false
+var _endless_intro := false
 
 
 func _ready() -> void:
-	var margin := MarginContainer.new()
-	add_child(margin)
-	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	for edge in ["left", "top", "right", "bottom"]:
-		margin.add_theme_constant_override("margin_" + edge, 24)
-	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer = 10
+	_root = Control.new()
+	add_child(_root)
+	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var font_path := "res://assets/fonts/interface_font.tres"
+	if ResourceLoader.exists(font_path):
+		_root.theme = Theme.new()
+		_root.theme.default_font = load(font_path)
+	var stats_column := VBoxContainer.new()
+	stats_column.position = Vector2(28, 23)
+	stats_column.add_theme_constant_override("separation", 4)
+	stats_column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(stats_column)
+	var lives_row := HBoxContainer.new()
+	lives_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lives_row.add_theme_constant_override("separation", 7)
+	stats_column.add_child(lives_row)
+	for index in Controller.STARTING_LIVES:
+		var heart := LifeIcon.new()
+		_hearts.append(heart)
+		lives_row.add_child(heart)
+	score_label = _label("Score 0", 22)
+	stats_column.add_child(score_label)
+	score_gain = _label("", 20, CHECKED)
+	stats_column.add_child(score_gain)
+	progress = _label("", 21)
+	progress.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_root.add_child(progress)
+	progress.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	progress.offset_left = -510
+	progress.offset_right = -28
+	progress.offset_top = 28
+	progress.offset_bottom = 58
+	_stats = progress
+	_card = PanelContainer.new()
+	_card.add_theme_stylebox_override("panel", _panel_style())
+	_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(_card)
 	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 5)
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	margin.add_child(column)
-
-	_round_status = _panel()
-	column.add_child(_round_status)
-	var status := VBoxContainer.new()
-	_round_status.add_child(status)
-	_stats = _label("", 15, MUTED)
-	status.add_child(_stats)
-	_phase = _label("", 23, ACCENT)
-	status.add_child(_phase)
-	_instruction = _label("", 16)
-	status.add_child(_instruction)
-	_target_row = _color_step()
-	status.add_child(_target_row)
-	_target_swatch = _target_row.get_child(0)
-	_target_name = _target_row.get_child(1)
-	_sequence_row = HBoxContainer.new()
-	_sequence_row.add_theme_constant_override("separation", 18)
-	status.add_child(_sequence_row)
-	for step in 3:
-		var item := _color_step()
-		_sequence_steps.append(item)
-		_sequence_row.add_child(item)
-
-	var spacer := Control.new()
-	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	column.add_child(spacer)
-	var guide_panel := _panel()
-	column.add_child(guide_panel)
-	var guide := VBoxContainer.new()
-	guide_panel.add_child(guide)
-	_controls = _label("", 13)
-	guide.add_child(_controls)
-	_capture_hint = _label("", 13, MUTED)
-	guide.add_child(_capture_hint)
-	update_sprint_hint(false)
-
-	_ready_overlay = _center_overlay()
-	var ready_panel := _panel()
-	_ready_overlay.add_child(ready_panel)
+	_card.add_child(column)
+	_ready_overlay = CenterContainer.new()
+	_ready_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(_ready_overlay)
+	intro = _ready_overlay
 	var ready_column := VBoxContainer.new()
-	ready_panel.add_child(ready_column)
-	_ready_heading = _label("", 19, ACCENT)
-	_ready_mode = _label("", 34)
+	ready_column.add_theme_constant_override("separation", 7)
+	ready_column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ready_overlay.add_child(ready_column)
+	_ready_heading = _label("", 18, ACCENT)
+	_ready_heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_ready_mode = _label("", 28)
 	_ready_rule = _label("", 18, MUTED)
+	_ready_rule.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	for label in [_ready_heading, _ready_mode, _ready_rule]:
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		ready_column.add_child(label)
-
-	_wait_overlay = _center_overlay()
-	var wait_panel := _panel()
-	_wait_overlay.add_child(wait_panel)
-	_wait_countdown = _label("", 36, ACCENT)
+	round_title = _ready_heading
+	_wait_overlay = CenterContainer.new()
+	_wait_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(_wait_overlay)
+	var wait_column := VBoxContainer.new()
+	wait_column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_wait_overlay.add_child(wait_column)
+	_wait_countdown = _label("", 42, WAIT_COLOR)
 	_wait_countdown.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	wait_panel.add_child(_wait_countdown)
-
-	_game_over = _center_overlay()
-	var end_panel := _panel()
-	_game_over.add_child(end_panel)
-	var end_column := VBoxContainer.new()
-	end_column.add_theme_constant_override("separation", 9)
-	end_panel.add_child(end_column)
-	_final_score = _label("", 23)
-	for label in [_label("Game over", 30, ACCENT), _final_score, _label("Press R to play again", 16, MUTED)]:
-		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		end_column.add_child(label)
+	wait_column.add_child(_wait_countdown)
+	var wait_hint := _label("Hold position. Your target appears after the wait.", 17, WAIT_COLOR)
+	wait_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	wait_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	wait_column.add_child(wait_hint)
+	status = VBoxContainer.new()
+	status.add_theme_constant_override("separation", 8)
+	status.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(status)
+	phase_label = _label("", 21, ACCENT)
+	phase_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	status.add_child(phase_label)
+	var action_row := HBoxContainer.new()
+	action_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	action_row.add_theme_constant_override("separation", 22)
+	action_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	status.add_child(action_row)
+	target_row = HBoxContainer.new()
+	target_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	target_row.add_theme_constant_override("separation", 13)
+	target_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	action_row.add_child(target_row)
+	target_swatch = _swatch(target_row, 52)
+	target_name = _label("", 29)
+	target_name.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	target_row.add_child(target_name)
+	_target_row = target_row
+	_sequence_row = HBoxContainer.new()
+	_sequence_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_sequence_row.add_theme_constant_override("separation", 11)
+	_sequence_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	action_row.add_child(_sequence_row)
+	for index in 3:
+		var item := HBoxContainer.new()
+		item.add_theme_constant_override("separation", 7)
+		item.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_sequence_row.add_child(item)
+		_sequence_steps.append(item)
+		var swatch := _swatch(item, 34)
+		item.set_meta("swatch", swatch)
+		var label := _label("", 19)
+		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		item.add_child(label)
+		var arrow := _label("→", 20, MUTED)
+		arrow.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		item.add_child(arrow)
+	countdown = _label("", 50)
+	countdown.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	action_row.add_child(countdown)
+	_instruction = _label("", 17, MUTED)
+	_instruction.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_instruction.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	status.add_child(_instruction)
+	feedback = _label("", 22)
+	feedback.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	feedback.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	status.add_child(feedback)
+	_controls = _label("", 15, MUTED)
+	_controls.hide()
+	_root.add_child(_controls)
+	_sprint_hint = _controls
+	_root.resized.connect(_layout)
+	_layout()
+	set_round_mode(_round_mode)
+	update_sprint_hint(_sprint_unlocked)
 
 
 func set_round_mode(enabled: bool) -> void:
 	_round_mode = enabled
-	_round_status.visible = enabled
-	update_sprint_hint(_sprint_unlocked)
+	if is_instance_valid(_root):
+		_root.visible = enabled
 
 
 func update_sprint_hint(unlocked: bool) -> void:
 	_sprint_unlocked = unlocked
-	_controls.text = "WASD / Arrows   Move     Mouse   Look"
-	if unlocked:
-		_controls.text += "     Shift   Sprint"
-	if not _round_mode:
-		_controls.text += "     R   Reset"
+	if is_instance_valid(_controls):
+		_controls.text = "Move with your movement keys. Hold %s to sprint." % _sprint_key() if unlocked else "Move with your movement keys."
 
 
-func update_capture_hint(captured: bool) -> void:
-	_capture_hint.text = "Esc   Release mouse" if captured else "Click inside the game to resume"
+func update_capture_hint(_captured: bool) -> void:
+	pass
 
 
-func update_round(controller: Controller, target_color: Color, target_color_name: String) -> void:
+func update_round(controller: Controller, color: Color, color_name: String) -> void:
 	var endless := controller.level > Controller.LAST_LEVEL
-	var show_ready := endless and controller.phase == Controller.Phase.READY
-	var stage: String
-	if endless:
-		stage = "Endless · Round %d" % controller.endless_round
-		if not show_ready:
-			stage += " · " + _mode_name(controller.mode_level)
-	else:
-		var mode_name := "Sprint Tutorial" if controller.sprint_tutorial else _mode_name(controller.mode_level)
-		stage = "Level %d · %s    Round %d/%d" % [
-			controller.level, mode_name, controller.round_in_level, Controller.ROUNDS_PER_LEVEL]
-	_stats.text = "%s    Lives %d    Score %d" % [stage, controller.lives, controller.score]
-	_game_over.visible = controller.phase == Controller.Phase.GAME_OVER
-	_round_status.visible = _round_mode and not _game_over.visible
-	var waiting := controller.phase == Controller.Phase.WAIT
-	_ready_overlay.visible = _round_mode and show_ready
-	_wait_overlay.visible = _round_mode and waiting
-	_phase.visible = not waiting and not show_ready
-	if _game_over.visible:
-		_final_score.text = "Final score   %d" % controller.score
-		return
-
+	progress.text = "Endless · Round %d" % controller.endless_round if endless else "Level %d · Round %d/%d" % [controller.level, controller.round_in_level, Controller.ROUNDS_PER_LEVEL]
+	_update_score_and_lives(controller)
+	var ready := controller.phase == Controller.Phase.READY
+	var round_key := "%d:%d:%d:%d" % [controller.level, controller.round_in_level, controller.mode_level, controller.last_layout_seed]
+	var phase_changed := controller.phase != _previous_phase
+	if ready and (phase_changed or round_key != _previous_round):
+		var mode_key := 0 if controller.sprint_tutorial else controller.mode_level
+		_first_mode = not _seen_modes.has(mode_key)
+		_seen_modes[mode_key] = true
+		_endless_intro = endless and not _endless_announced
+		_endless_announced = _endless_announced or endless
+	_previous_phase = controller.phase
+	_previous_round = round_key
+	intro.visible = ready
+	_wait_overlay.visible = controller.phase == Controller.Phase.WAIT
+	status.visible = not ready and not _wait_overlay.visible
 	var seconds := ceili(controller.seconds_remaining)
 	var sequence_mode := controller.mode_level == Controller.SEQUENCE_LEVEL
-	match controller.phase:
-		Controller.Phase.READY:
-			_phase.text = "Get ready · %ds" % seconds
-			_instruction.text = _ready_hint(controller)
-			if show_ready:
-				_ready_heading.text = _phase.text
-				_ready_mode.text = _mode_name(controller.mode_level)
-				_ready_rule.text = _instruction.text
-		Controller.Phase.MEMORIZE:
-			_phase.text = "Memorize · %ds" % seconds
-			_instruction.text = _memory_hint(controller)
-		Controller.Phase.HIDE:
-			_phase.text = "Colors hidden"
-			_instruction.text = ""
-		Controller.Phase.WAIT:
-			_wait_countdown.text = "WAIT   %d" % seconds
-			_instruction.text = ""
-		Controller.Phase.MOVE, Controller.Phase.CHECK:
-			if sequence_mode:
-				_phase.text = "%s   ·   %ds" % [target_color_name, seconds]
-				var step := controller.completed_steps + 1
-				var total := controller.target_sequence.size()
-				_instruction.text = "Target %d of %d · Stand on this color when time runs out." % [step, total]
-			else:
-				_phase.text = "Move · %ds" % seconds
-				_instruction.text = "Hold Shift and cross to the far row." if controller.sprint_tutorial else "Stand on this color when time runs out."
-		Controller.Phase.RESULT:
-			if controller.result.passed:
-				_phase.text = "Round clear!" if sequence_mode else "Correct!"
-				var next := "Next round"
-				if not endless and controller.round_in_level == Controller.ROUNDS_PER_LEVEL:
-					next = "Endless mode" if controller.level == Controller.LAST_LEVEL else "Next level"
-				_instruction.text = "%s in %ds." % [next, seconds]
-			else:
-				_phase.text = _failure_message(controller.result.reason)
-				if sequence_mode and controller.result.reason == Result.Reason.WRONG_COLOR:
-					var landed := controller.get_target_name(controller.color_id_at(controller.result.selected_tile))
-					_phase.text = "Step %d · Needed %s, standing on %s" % [controller.completed_steps + 1, target_color_name, landed]
-				_instruction.text = "Retrying this round…" if controller.lives > 0 else "Out of lives."
-	_instruction.visible = not show_ready and not _instruction.text.is_empty()
-	_target_row.visible = not waiting and not sequence_mode and controller.target_color_id >= 0
-	if _target_row.visible:
-		_target_swatch.color = target_color
-		_target_name.text = target_color_name
-	_sequence_row.visible = not waiting and sequence_mode and not controller.target_sequence.is_empty()
+	var target_visible := controller.phase in [Controller.Phase.MOVE, Controller.Phase.CHECK, Controller.Phase.RESULT]
+	target_row.visible = target_visible and not sequence_mode and controller.target_color_id >= 0
+	_sequence_row.visible = target_visible and sequence_mode and not controller.target_sequence.is_empty()
+	countdown.visible = controller.phase in [Controller.Phase.MEMORIZE, Controller.Phase.MOVE, Controller.Phase.CHECK]
+	countdown.text = str(seconds)
+	countdown.add_theme_color_override("font_color", FAILURE if controller.phase == Controller.Phase.MOVE and seconds <= 1 else INK)
+	feedback.hide()
+	phase_label.show()
+	_instruction.text = ""
+	if target_row.visible:
+		target_swatch.color = color
+		target_name.text = color_name
 	if _sequence_row.visible:
 		_show_sequence(controller)
+	match controller.phase:
+		Controller.Phase.READY:
+			var stage := "Endless Mode · Round %d" % controller.endless_round if _endless_intro else progress.text
+			_ready_heading.text = "%s\nGet ready · %ds · %s" % [stage, seconds, "Hold position" if controller.sprint_tutorial else "You can move"]
+			_ready_mode.text = "Sprint Tutorial" if controller.sprint_tutorial else _mode_name(controller.mode_level)
+			_ready_rule.text = _ready_hint(controller, endless or _first_mode)
+		Controller.Phase.MEMORIZE:
+			phase_label.text = "Memorize"
+			_instruction.text = _memory_hint(controller)
+		Controller.Phase.HIDE:
+			phase_label.text = "Colors hidden"
+		Controller.Phase.WAIT:
+			_wait_countdown.text = "WAIT   %d" % seconds
+		Controller.Phase.MOVE, Controller.Phase.CHECK:
+			phase_label.text = "Target %d of %d" % [controller.completed_steps + 1, controller.target_sequence.size()] if sequence_mode else "Find this color"
+			_instruction.text = "Stand on the target when its countdown ends."
+			if controller.sprint_tutorial:
+				_instruction.text = "Hold %s to reach the far row. Timer starts when you move." % _sprint_key()
+			if controller.ring_only:
+				_instruction.text += " Center is empty; follow the outer ring."
+		Controller.Phase.RESULT:
+			feedback.show()
+			phase_label.hide()
+			if controller.result.passed:
+				feedback.text = "Round clear"
+				feedback.add_theme_color_override("font_color", CHECKED)
+				_instruction.text = "Next round in %ds" % seconds
+			else:
+				var reason := _failure_message(controller.result.reason)
+				if sequence_mode and controller.result.reason == Result.Reason.WRONG_COLOR:
+					reason = "Step %d · Needed %s" % [controller.completed_steps + 1, color_name.to_lower()]
+				var remaining := "%d %s left" % [controller.lives, "life" if controller.lives == 1 else "lives"] if controller.lives > 0 else "No lives left"
+				feedback.text = reason + " · " + remaining
+				feedback.add_theme_color_override("font_color", FAILURE)
+				_instruction.text = "Retrying automatically…" if controller.lives > 0 else "Run summary follows the fall."
+		Controller.Phase.GAME_OVER:
+			phase_label.text = "Run complete"
+			_instruction.text = "Final score %d" % controller.score
+			target_row.hide()
+			_sequence_row.hide()
+	_instruction.visible = not _instruction.text.is_empty()
+	if phase_changed:
+		_fit_card.call_deferred()
+
+
+func _update_score_and_lives(controller: Controller) -> void:
+	for index in _hearts.size():
+		var filled := index < controller.lives
+		if _previous_lives < 0:
+			_hearts[index].filled = filled
+		_hearts[index].set_filled(filled)
+	_previous_lives = controller.lives
+	score_label.text = "Score %d" % controller.score
+	if _previous_score >= 0 and controller.score > _previous_score:
+		if _score_tween != null:
+			_score_tween.kill()
+		score_gain.text = "+%d" % (controller.score - _previous_score)
+		score_gain.modulate.a = 1.0
+		_score_tween = create_tween()
+		_score_tween.tween_interval(0.7)
+		_score_tween.tween_property(score_gain, "modulate:a", 0.0, 0.45)
+	elif controller.score < _previous_score:
+		score_gain.text = ""
+	_previous_score = controller.score
 
 
 func _mode_name(mode: int) -> String:
@@ -207,37 +339,40 @@ func _mode_name(mode: int) -> String:
 		Controller.WAIT_LEVEL: return "Delayed Recall"
 		Controller.WARM_LEVEL: return "Close Shades"
 		Controller.SEQUENCE_LEVEL: return "Color Sequence"
+		Controller.RING_LEVEL: return "Ring Board"
 	return "Single Target"
 
 
-func _ready_hint(controller: Controller) -> String:
+func _ready_hint(controller: Controller, full: bool) -> String:
 	if controller.sprint_tutorial:
-		return "Hold Shift to sprint to the far row. The timer starts when you move."
+		return "Hold %s to sprint to the far row. The timer starts when you move." % _sprint_key()
+	var hint := "Stand on the target color when the countdown ends." if full else "Memorize, then find the target color."
 	match controller.mode_level:
 		Controller.FROZEN_LEVEL:
-			return "Memorize from where you stand. Move when the board turns gray."
+			hint = "You can look around while memorizing. Move after the tiles turn gray." if full else "Look only until the tiles turn gray."
 		Controller.WAIT_LEVEL:
-			return "Memorize the board, then wait %ds for your target." % int(Controller.WAIT_SECONDS)
+			hint = "Memorize, wait 3 seconds, then find your target." if full else "Remember the board through the wait."
 		Controller.WARM_LEVEL:
-			return "Look closely at the four shades. Find the one shown."
+			hint = "Look closely at four similar shades. Match the exact color." if full else "Watch the subtle differences between shades."
 		Controller.SEQUENCE_LEVEL:
 			if controller.level > Controller.LAST_LEVEL:
-				return "Find 2 or 3 colors in order."
-			var count := 3 if controller.round_in_level == Controller.ROUNDS_PER_LEVEL else 2
-			return "Find %d colors in order. Stand on each when its timer ends." % count
-	return "Move to your starting spot."
+				hint = "Find 2 or 3 colors in order."
+			else:
+				hint = ("Find %d colors in order. Each target is checked when its timer ends." if full else "Follow %d targets in order.") % controller.sequence_length
+	if controller.ring_only:
+		hint += " Center is empty; follow the outer ring."
+	return hint
 
 
 func _memory_hint(controller: Controller) -> String:
-	match controller.mode_level:
-		Controller.FROZEN_LEVEL:
-			return "Look around. You can move when the tiles turn gray."
-		Controller.WAIT_LEVEL:
-			return "Remember the colors. Your target appears after the wait."
-		Controller.WARM_LEVEL:
-			return "Move around and memorize the four warm shades."
-		Controller.SEQUENCE_LEVEL:
-			return "Memorize the colors. Your targets appear when the board turns gray."
+	if controller.mode_level == Controller.FROZEN_LEVEL:
+		return "You can look around. Move after the tiles turn gray."
+	if controller.mode_level == Controller.WAIT_LEVEL:
+		return "Your target appears after the wait."
+	if controller.mode_level == Controller.SEQUENCE_LEVEL:
+		return ""
+	if controller.ring_only:
+		return "Center is empty; follow the outer ring."
 	return "Remember where each color is."
 
 
@@ -248,7 +383,7 @@ func _show_sequence(controller: Controller) -> void:
 		if not item.visible:
 			continue
 		var color_id := controller.target_sequence[index]
-		var swatch := item.get_child(0) as ColorRect
+		var swatch: ColorRect = item.get_meta("swatch")
 		var label := item.get_child(1) as Label
 		swatch.color = controller.get_target_color(color_id)
 		var prefix := "%d. " % (index + 1)
@@ -257,10 +392,11 @@ func _show_sequence(controller: Controller) -> void:
 			prefix = "✓ "
 			tint = CHECKED
 		elif index == controller.completed_steps:
-			prefix = "▶ " + prefix
-			tint = Color.WHITE
+			prefix = "NOW\n"
+			tint = INK
 		label.text = prefix + controller.get_target_name(color_id)
-		label.modulate = tint
+		label.add_theme_color_override("font_color", tint)
+		item.get_child(2).visible = index + 1 < controller.target_sequence.size()
 
 
 func _failure_message(reason: Result.Reason) -> String:
@@ -272,47 +408,71 @@ func _failure_message(reason: Result.Reason) -> String:
 	return "Round lost"
 
 
-func _color_step() -> HBoxContainer:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 7)
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+func _sprint_key() -> String:
+	for event in InputMap.action_get_events("sprint"):
+		if event is InputEventKey:
+			return OS.get_keycode_string(event.physical_keycode if event.physical_keycode != 0 else event.keycode)
+	return "Sprint"
+
+
+func _fit_card() -> void:
+	_card.size.y = 0.0
+
+
+func _layout() -> void:
+	var width := maxf(_root.size.x, 320.0)
+	var card_width := minf(740.0, width - 40.0)
+	_card.position = Vector2((width - card_width) * 0.5, 104)
+	_card.custom_minimum_size.x = card_width
+	_card.size = Vector2(card_width, 0)
+	_ready_rule.custom_minimum_size.x = card_width - 40.0
+	_wait_overlay.get_child(0).custom_minimum_size.x = card_width - 40.0
+	var compact := width < 760.0
+	progress.add_theme_font_size_override("font_size", 17 if compact else 21)
+	score_label.add_theme_font_size_override("font_size", 18 if compact else 22)
+	countdown.add_theme_font_size_override("font_size", 38 if compact else 50)
+	for item in _sequence_steps:
+		item.get_child(1).add_theme_font_size_override("font_size", 15 if compact else 19)
+		var border := item.get_child(0) as PanelContainer
+		border.custom_minimum_size = Vector2(28, 28) if compact else Vector2(34, 34)
+
+
+func _swatch(parent: Control, side: float) -> ColorRect:
+	var border := PanelContainer.new()
+	border.custom_minimum_size = Vector2(side, side)
+	border.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	border.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var outline := StyleBoxFlat.new()
+	outline.bg_color = Color("c5c9cf")
+	outline.set_content_margin_all(3)
+	border.add_theme_stylebox_override("panel", outline)
+	parent.add_child(border)
 	var swatch := ColorRect.new()
-	swatch.custom_minimum_size = Vector2(19, 19)
-	swatch.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	swatch.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(swatch)
-	row.add_child(_label("", 18))
-	return row
+	border.add_child(swatch)
+	return swatch
 
 
-func _center_overlay() -> CenterContainer:
-	var overlay := CenterContainer.new()
-	add_child(overlay)
-	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	overlay.hide()
-	return overlay
-
-
-func _panel() -> PanelContainer:
-	var panel := PanelContainer.new()
-	panel.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+func _panel_style() -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.06, 0.13, 0.20, 0.90)
-	style.set_corner_radius_all(8)
-	style.content_margin_left = 14
-	style.content_margin_right = 14
-	style.content_margin_top = 9
-	style.content_margin_bottom = 9
-	panel.add_theme_stylebox_override("panel", style)
-	return panel
+	style.bg_color = Color(0.045, 0.075, 0.12, 0.88)
+	style.border_color = Color(0.74, 0.81, 0.87, 0.25)
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(12)
+	style.content_margin_left = 20
+	style.content_margin_right = 20
+	style.content_margin_top = 14
+	style.content_margin_bottom = 14
+	return style
 
 
-func _label(text: String, size: int, color: Color = Color("edf4fa")) -> Label:
+func _label(text: String, font_size: int, color: Color = INK) -> Label:
 	var label := Label.new()
 	label.text = text
-	label.add_theme_font_size_override("font_size", size)
+	label.add_theme_font_size_override("font_size", font_size)
 	label.add_theme_color_override("font_color", color)
+	label.add_theme_color_override("font_shadow_color", Color(0.025, 0.04, 0.07, 0.9))
+	label.add_theme_constant_override("shadow_offset_x", 1)
+	label.add_theme_constant_override("shadow_offset_y", 2)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return label

@@ -18,6 +18,7 @@ func _initialize() -> void:
 func _run() -> void:
 	_test_generator()
 	_test_map()
+	_test_ring()
 	var scene := (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	var round_node: RoundController = scene.get_node("RoundController")
 	round_node.replay_layout_seed = 31
@@ -79,14 +80,14 @@ func _test_generator() -> void:
 		["v2-4-4-2097-4-2-4", "v3-4-4-2097-4-2-4"],
 		["v2-4-4-2097-5-3-5", "v3-4-4-2097-6-3-6"],
 		["v2-4-4-2097-6-1-6", "v3-4-4-2097-7-1-7"],
-		["v2-4-4-2097-7-1-3", "v3-4-4-2097-8-1-3"],
-		["v2-4-4-2097-9-2-6", "v4-4-4-2097-10-2-7-2"],
-		["v3-4-4-2097-8-1-7", "v4-4-4-2097-8-1-7-2"],
-		["v3-4-4-2097-8-3-7", "v4-4-4-2097-8-3-7-3"],
-		["v4-4-4-2097-8-1-7-3", "v4-4-4-2097-8-1-7-3"],
-		["v4-4-4-2097-8-3-7-2", "v4-4-4-2097-8-3-7-2"],
+		["v2-4-4-2097-7-1-3", "v5-4-4-2097-9-1-3-0-0"],
+		["v2-4-4-2097-9-2-6", "v5-4-4-2097-11-2-7-2-0"],
+		["v3-4-4-2097-8-1-7", "v5-4-4-2097-9-1-7-2-0"],
+		["v3-4-4-2097-8-3-7", "v5-4-4-2097-9-3-7-3-0"],
+		["v4-4-4-2097-8-1-7-3", "v5-4-4-2097-9-1-7-3-0"],
+		["v4-4-4-2097-8-3-7-2", "v5-4-4-2097-9-3-7-2-0"],
 		["v3-4-4-2097-5-1-5", "v3-4-4-2097-5-1-5"],
-		["v3-4-4-2097-8-3-5", "v3-4-4-2097-8-3-5"],
+		["v3-4-4-2097-8-3-5", "v5-4-4-2097-9-3-5-0-0"],
 	]:
 		var campaign: Replay = Replay.parse(pair[0], 9)
 		_check(campaign != null and campaign.code() == pair[1], "Replay %s maps to %s." % pair)
@@ -96,6 +97,39 @@ func _test_generator() -> void:
 		"v4-4-4-1-8-1-7", "v3-4-4-1-8-1-7-2"]
 	for value in invalid:
 		_check(Replay.parse(value, 9) == null, "Reject malformed or unsupported replay '%s'." % value)
+
+
+func _test_ring() -> void:
+	var routes_script := preload("res://scripts/sequence_route.gd")
+	var valid := true
+	for layout_seed in range(100):
+		var layout := Generator.generate(5, palette, 4, layout_seed, true)
+		valid = valid and layout.size() == 25 and layout.count(-1) == 9
+		for color_id in 4:
+			valid = valid and layout.count(color_id) == 4
+		var route: Dictionary = routes_script.build(5, palette, layout_seed, 3, true)
+		valid = valid and route["layout"] == layout and route["routes"].size() == 16
+		for start: Vector2i in route["routes"]:
+			var current := start
+			for target: int in route["routes"][start]:
+				var found := false
+				for direction: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+					var candidate := current + direction
+					if candidate.x >= 0 and candidate.x < 5 and candidate.y >= 0 and candidate.y < 5 and layout[candidate.y * 5 + candidate.x] == target:
+						current = candidate
+						found = true
+						break
+				valid = valid and found
+	_check(valid, "One hundred ring seeds preserve nine holes, balanced colors and walkable routes from every perimeter tile.")
+	for code in ["v5-5-4-317-8-1-8-0-1", "v5-5-4-317-9-2-8-0-1", "v5-5-4-317-9-3-7-3-1"]:
+		var replay: Replay = Replay.parse(code, 9)
+		_check(replay != null and replay.ring_only and replay.code() == code, "Ring layout and sampled mode round-trip: " + code)
+	for code in ["v5-4-4-317-8-1-8-0-1", "v5-5-3-317-8-1-8-0-1", "v5-5-4-317-8-1-8-0-0", "v5-5-4-317-8-1-8-2-1", "v5-5-4-317-9-1-7-0-1", "v5-5-4-317-8-1-8-0-2"]:
+		_check(Replay.parse(code, 9) == null, "Reject inconsistent ring replay: " + code)
+	var map := BoardMap.new()
+	var layout := Generator.generate(5, palette, 4, 317, true)
+	_check(map.replace(5, layout, 9) and map.cell_at(Vector3.ZERO, 3.7, 0.025) == BoardMap.INVALID_CELL
+		and map.active_colors().size() == 4, "Ring holes do not become walkable cells or target colors.")
 
 
 func _test_map() -> void:

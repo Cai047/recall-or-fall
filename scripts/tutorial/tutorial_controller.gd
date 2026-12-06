@@ -34,6 +34,8 @@ enum Step {
 
 signal step_changed(new_step: int)
 signal tutorial_completed
+signal exit_requested(start_game: bool)
+var ui_managed: bool = false
 
 @onready var arena: SkyArena = $Arena
 @onready var player: RecallPlayer = $Player
@@ -319,7 +321,7 @@ func _update_movement() -> void:
 		and step in [Step.MOVEMENT, Step.RECALL]
 	)
 
-	if not player.controls_enabled:
+	if not player.controls_enabled and (not ui_managed or step not in [Step.MOVEMENT, Step.RECALL]):
 		player.velocity.x = 0.0
 		player.velocity.z = 0.0
 
@@ -330,10 +332,16 @@ func _on_capture_changed(_captured: bool) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if ui_managed and get_tree().paused:
+		return
 	if not event is InputEventKey:
 		return
 
 	if not event.pressed or event.echo:
+		return
+	if ui_managed and event.is_action_pressed("reset_player"):
+		get_viewport().set_input_as_handled()
+		retry_step()
 		return
 
 	match event.keycode:
@@ -342,8 +350,9 @@ func _input(event: InputEvent) -> void:
 			_exit_tutorial()
 
 		KEY_T:
-			get_viewport().set_input_as_handled()
-			reset_tutorial()
+			if not ui_managed:
+				get_viewport().set_input_as_handled()
+				reset_tutorial()
 
 		KEY_ENTER:
 			get_viewport().set_input_as_handled()
@@ -359,11 +368,14 @@ func _input(event: InputEvent) -> void:
 					retry_step()
 
 				Step.COMPLETE:
-					_exit_tutorial()
+					_exit_tutorial(true)
 
 
-func _exit_tutorial() -> void:
-	get_tree().change_scene_to_file(MAIN_SCENE)
+func _exit_tutorial(start_game: bool = false) -> void:
+	if ui_managed:
+		exit_requested.emit(start_game)
+	else:
+		get_tree().change_scene_to_file(MAIN_SCENE)
 
 
 func _refresh_hud() -> void:
@@ -400,7 +412,8 @@ func _refresh_hud() -> void:
 
 			_hud.show_step(
 				"2 / 4 - Movement and Camera",
-				"WASD / Arrows: %s\nMouse: %s" % [
+				"%s / Arrows: %s\nMouse: %s" % [
+					_movement_keys(),
 					movement_hint,
 					camera_hint
 				],
@@ -419,7 +432,7 @@ func _refresh_hud() -> void:
 		Step.RECALL:
 			_hud.show_step(
 				"4 / 4 - Recall (%ds)" % ceili(remaining),
-				"Target: RED. Move onto a red tile before time runs out.",
+				"Target: RED. Stand on a red tile when time runs out.",
 				75.0 + (
 					1.0 - remaining / RECALL_SECONDS
 				) * 25.0
@@ -428,7 +441,7 @@ func _refresh_hud() -> void:
 		Step.FAILED:
 			_hud.show_step(
 				"Try Again",
-				_failure_message + " Press R or Enter to retry.",
+				_failure_message + " Press " + _key_name("reset_player") + " or Enter to retry.",
 				25.0 if _retry_movement else 50.0,
 				false,
 				true
@@ -441,3 +454,16 @@ func _refresh_hud() -> void:
 				100.0,
 				true
 			)
+
+func _key_name(action: StringName) -> String:
+	for event in InputMap.action_get_events(action):
+		if event is InputEventKey:
+			return OS.get_keycode_string(event.physical_keycode if event.physical_keycode else event.keycode)
+	return "?"
+
+func _movement_keys() -> String:
+	return "%s %s %s %s" % [_key_name("move_forward"), _key_name("move_left"), _key_name("move_backward"), _key_name("move_right")]
+
+func refresh_controls() -> void:
+	_hud.refresh_controls()
+	_refresh_hud()

@@ -7,6 +7,8 @@ const SuccessFeedback = preload("res://scripts/success_feedback.gd")
 const SprintUnlockNotice = preload("res://scripts/sprint_unlock_notice.gd")
 const AudioSettings = preload("res://scripts/audio_settings.gd")
 
+var ui_managed: bool = false
+
 @onready var arena: SkyArena = $Arena
 @onready var player: RecallPlayer = $Player
 @onready var hud: CanvasLayer = $HUD
@@ -19,13 +21,14 @@ const AudioSettings = preload("res://scripts/audio_settings.gd")
 func _ready() -> void:
 	player.mouse_capture_changed.connect(hud.update_capture_hint)
 	player.sprint_unlock_changed.connect(hud.update_sprint_hint)
-	player.sprint_unlock_changed.connect(sprint_unlock_notice.set_unlocked)
+	if not ui_managed:
+		player.sprint_unlock_changed.connect(sprint_unlock_notice.set_unlocked)
 	player.respawned.connect(_update_sprint_availability)
 	hud.update_capture_hint(player.mouse_captured)
 	hud.update_sprint_hint(player.sprint_unlocked)
 	round_controller.initialize(arena, player, hud)
 	$RoundAudio.bind(round_controller, player)
-	if round_controller.rounds_enabled:
+	if round_controller.rounds_enabled and not ui_managed:
 		var settings := AudioSettings.new()
 		hud.add_child(settings)
 		settings.bind($RoundAudio, player, round_controller)

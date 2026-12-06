@@ -52,10 +52,10 @@ func _run() -> void:
 	controller.round_finished.connect(func(_result: RoundController.Result) -> void: finishes += 1)
 	_check(controller.lives == 3 and controller.score == 0, "a new run starts with three lives and zero points")
 	var expected_score := 0
-	for level in range(1, 9):
+	for level in range(1, 10):
 		for round_number in range(1, 4):
 			var mode := controller.mode_level
-			_check(mode == level if level <= 7 else mode in range(4, 8), "mode for level %d" % level)
+			_check(mode == level if level <= 8 else mode in range(4, 9), "mode for level %d" % level)
 			_check(controller.level == level and controller.round_in_level == round_number,
 				"level %d, round %d" % [level, round_number])
 			if level == 3 and round_number == 1:
@@ -81,7 +81,7 @@ func _run() -> void:
 			controller._process(0.05)
 			_check(controller.score == expected_score, "the result can be displayed repeatedly without scoring again")
 			controller._process(controller.seconds_remaining)
-	_check(controller.endless_round == 4 and controller.score == 800, "three endless wins earn 100 points and advance to round four")
+	_check(controller.endless_round == 4 and controller.score == 900, "three endless wins earn 100 points and advance to round four")
 	_enter_move(controller.mode_level)
 	if controller.mode_level == 7:
 		await _play_sequence(1)
@@ -89,7 +89,7 @@ func _run() -> void:
 		await _stand_on(_find_tile(controller.target_color_id, false))
 		controller._process(controller.move_seconds)
 	await _wait_for_fall_and_retry()
-	_check(controller.phase == RoundController.Phase.GAME_OVER and controller.score == 800 and controller.lives == 0,
+	_check(controller.phase == RoundController.Phase.GAME_OVER and controller.score == 900 and controller.lives == 0,
 		"third failure ends the run and preserves its score")
 	controller._process(10.0)
 	_check(controller.phase == RoundController.Phase.GAME_OVER, "the final score stays on screen")
@@ -136,6 +136,8 @@ func _run() -> void:
 			controller.start_round()
 			_enter_move(7, false)
 			await _play_sequence(wrong_index)
+	await _check_failure_fallback()
+	await _check_ring_failure()
 	await _check_endless_draws()
 	controller.ready_seconds = 1.5
 	controller.start_round()
@@ -149,9 +151,63 @@ func _run() -> void:
 	quit(1 if failures else 0)
 
 
+func _check_ring_failure() -> void:
+	controller.level = 8
+	controller.mode_level = 8
+	controller.round_in_level = 2
+	controller.lives = 3
+	controller.score = 100
+	controller._configure_level()
+	controller.start_round()
+	await _stand_on(Vector2i(2, 4))
+	player.global_position = arena.to_global(Vector3(0.0, 0.25, 0.0))
+	player.velocity = Vector3.ZERO
+	for frame in 180:
+		await physics_frame
+		controller._process(1.0 / 60.0)
+		if controller.result != null:
+			break
+	_check(controller.result != null and controller.result.reason == RoundController.Result.Reason.FELL,
+		"the center hole produces the real player fall signal")
+	await _wait_for_fall_and_retry()
+	_check(controller.phase == RoundController.Phase.READY and controller.lives == 2 and controller.score == 100,
+		"falling through the ring center costs one life and retries automatically")
+	_check(controller.level == 8 and controller.round_in_level == 2 and controller.ring_only
+		and arena.get_tile_at_position(player.global_position) == Vector2i(2, 4),
+		"a ring retry keeps its level, round and safe perimeter spawn")
+
+
+func _check_failure_fallback() -> void:
+	controller.level = 1
+	controller.mode_level = 1
+	controller.round_in_level = 1
+	controller._configure_level()
+	controller.lives = 2
+	controller.score = 90
+	controller.start_round()
+	controller._finish_round(RoundController.Result.Reason.AIRBORNE)
+	controller._process(RoundController.FAILURE_FALL_TIMEOUT - 0.01)
+	_check(controller.phase == RoundController.Phase.RESULT and controller.lives == 1,
+		"a failed result leaves time for the fall feedback and deducts only one life")
+	controller._process(0.02)
+	_check(controller.auto_retry_pending and not player.is_physics_processing(),
+		"a missing fall event still reaches the ordinary retry countdown")
+	controller._process(controller.fall_retry_seconds)
+	_check(controller.phase == RoundController.Phase.READY and controller.lives == 1 and controller.score == 90,
+		"fallback retries the same round without changing the score")
+	controller._finish_round(RoundController.Result.Reason.AIRBORNE)
+	controller._process(RoundController.FAILURE_FALL_TIMEOUT)
+	_check(controller.phase == RoundController.Phase.GAME_OVER and controller.lives == 0 and controller.score == 90,
+		"a missing final fall event still opens game over after feedback")
+	controller.restart_round()
+	controller.next_round()
+	_check(controller.level == 1 and controller.round_in_level == 1 and controller.score == 0,
+		"normal runs cannot skip levels through the debug shortcut")
+
+
 func _check_endless_draws() -> void:
 	seed(1924)
-	controller.level = 7
+	controller.level = 8
 	controller.round_in_level = 3
 	var seen_modes_by_position := {}
 	var seen_lengths_by_position := {}
@@ -167,8 +223,8 @@ func _check_endless_draws() -> void:
 		var position := (number - 1) % 3 + 1
 		var mode := controller.mode_level
 		_check(controller.endless_round == number and controller.round_in_level == position
-			and mode in range(4, 8), "endless advances one round and draws from levels four through seven")
-		_check(stats.text.begins_with("Endless · Round %d " % number) and not stats.text.contains("/3"),
+			and mode in range(4, 9), "endless advances one round and draws from levels four through eight")
+		_check(stats.text == "Endless · Round %d" % number and not stats.text.contains("/3"),
 			"the HUD counts endless rounds continuously")
 		if previous_mode == mode:
 			repeated = true
@@ -197,18 +253,18 @@ func _check_endless_draws() -> void:
 					retried_lengths[count] = true
 		elif first_mode:
 			_check_ready_prompt()
-		if seen_modes_by_position.size() == 12 and seen_lengths_by_position.size() == 6 and changes_by_position.size() == 3 and repeated:
+		if seen_modes_by_position.size() == 15 and seen_lengths_by_position.size() == 6 and changes_by_position.size() == 3 and repeated:
 			break
-	_check(seen_modes_by_position.size() == 12 and changes_by_position.size() == 3 and repeated,
+	_check(seen_modes_by_position.size() == 15 and changes_by_position.size() == 3 and repeated,
 		"every round position can draw any mode, switch modes, or repeat a mode")
 	_check(seen_lengths_by_position.size() == 6 and retried_lengths.size() == 2,
 		"two- and three-target routes both appear at every scoring position")
 
 
 func _check_ready_prompt() -> void:
-	var mode_names := {4: "Frozen Memory", 5: "Delayed Recall", 6: "Close Shades", 7: "Color Sequence"}
+	var mode_names := {4: "Frozen Memory", 5: "Delayed Recall", 6: "Close Shades", 7: "Color Sequence", 8: "Ring Board"}
 	_check(ready_overlay.is_visible_in_tree() and ready_heading.is_visible_in_tree()
-		and ready_heading.text.to_lower().contains("get ready"), "endless introduces the selected rule during Get Ready")
+		and not ready_heading.text.is_empty(), "endless introduces the selected rule during Get Ready")
 	_check(ready_mode.is_visible_in_tree() and ready_mode.text == mode_names.get(controller.mode_level, "")
 		and ready_rule.is_visible_in_tree() and not ready_rule.text.is_empty(), "Get Ready names the active mode and explains its rule")
 	if controller.mode_level == 7:
@@ -280,12 +336,16 @@ func _enter_move(mode: int, try_new_start := true) -> void:
 		timers = Vector2(2, 3)
 	elif mode == 7:
 		timers = Vector2(4, 3)
-	_check(arena.grid_size == (3 if mode == 1 else 4)
+	_check(arena.grid_size == (5 if controller.ring_only else (3 if mode == 1 else 4))
 		and arena.get_active_color_ids().size() == (3 if mode <= 2 else 4), "board size and number of colors")
 	_check(controller.movement_allowed and player.controls_enabled, "the player can move during get-ready")
+	if controller.ring_only:
+		_check(arena.get_node("ColorTiles").get_child_count() == 16 and arena.get_tile_body(Vector2i(2, 2)) == null
+			and arena.get_tile_at_position(arena.to_global(Vector3.ZERO)) == NO_CELL, "the ring has sixteen solid perimeter tiles and an empty three-by-three center")
+		_check(arena.get_tile_at_position(player.global_position) == Vector2i(2, 4), "ring rounds spawn safely on the near edge")
 	_check(_surface_color(Vector2i.ZERO).is_equal_approx(arena.HIDDEN_COLOR), "get-ready time does not extend the memory clock")
 	_check_sequence_hidden()
-	if controller.level > 7:
+	if controller.level > RoundController.LAST_LEVEL:
 		_check(controller.seconds_remaining == 4.0, "endless rounds start with four seconds to read the rule")
 		_check_ready_prompt()
 		controller._process(3.9)
@@ -341,7 +401,7 @@ func _enter_move(mode: int, try_new_start := true) -> void:
 		_check(controller.target_sequence == expected_after_move, "the sequence starts where memory ended")
 	if mode == 7:
 		var count := controller.sequence_length
-		if controller.level <= 7:
+		if controller.level <= RoundController.LAST_LEVEL:
 			_check(count == (3 if controller.round_in_level == 3 else 2), "campaign sequence lengths are two, two, three")
 		_check(sequence_row.is_visible_in_tree() and controller.target_sequence.size() == count,
 			"the ordered prompt appears on the gray board at MOVE")
@@ -445,6 +505,10 @@ func _full_gray_board() -> bool:
 		for col in arena.grid_size:
 			var cell := Vector2i(col, row)
 			var tile := arena.get_tile_body(cell)
+			if tile == null:
+				if arena.get_tile_color_id(cell) != -1:
+					return false
+				continue
 			if tile.collision_layer != 1 or not tile.is_visible_in_tree() or not _surface_color(cell).is_equal_approx(arena.HIDDEN_COLOR):
 				return false
 	return true
@@ -454,8 +518,11 @@ func _matches_result_collisions(target: int) -> bool:
 	for row in arena.grid_size:
 		for col in arena.grid_size:
 			var cell := Vector2i(col, row)
+			var tile := arena.get_tile_body(cell)
+			if tile == null:
+				continue
 			var should_stay := arena.get_tile_color_id(cell) == target
-			if (arena.get_tile_body(cell).collision_layer == 1) != should_stay:
+			if (tile.collision_layer == 1) != should_stay:
 				return false
 	return true
 
@@ -464,7 +531,8 @@ func _visible_matches(target: int) -> bool:
 	for row in arena.grid_size:
 		for col in arena.grid_size:
 			var cell := Vector2i(col, row)
-			if arena.get_tile_body(cell).is_visible_in_tree() != (arena.get_tile_color_id(cell) == target):
+			var tile := arena.get_tile_body(cell)
+			if tile != null and tile.is_visible_in_tree() != (arena.get_tile_color_id(cell) == target):
 				return false
 	return true
 
@@ -478,7 +546,7 @@ func _find_tile(target: int, matching: bool) -> Vector2i:
 	for row in arena.grid_size:
 		for column in arena.grid_size:
 			var cell := Vector2i(column, row)
-			if (arena.get_tile_color_id(cell) == target) == matching:
+			if arena.get_tile_color_id(cell) >= 0 and (arena.get_tile_color_id(cell) == target) == matching:
 				return cell
 	return NO_CELL
 

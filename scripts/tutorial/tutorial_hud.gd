@@ -6,6 +6,7 @@ extends CanvasLayer
 var _title: Label
 var _description: Label
 var _progress: ProgressBar
+var _footer: Label
 
 
 func _ready() -> void:
@@ -69,16 +70,18 @@ func _ready() -> void:
 
 	column.add_child(_progress)
 
-	var footer := _make_label(column, 13)
+	_footer = _make_label(column, 13)
+	refresh_controls()
+	_footer.add_theme_color_override("font_color", Color("b9cddd"))
 
-	footer.text = (
-		"Enter: Continue   R: Retry   T: Reset   F1: Exit"
-	)
 
-	footer.add_theme_color_override(
-		"font_color",
-		Color("b9cddd")
-	)
+func refresh_controls() -> void:
+	var retry_key := "R"
+	for event in InputMap.action_get_events("reset_player"):
+		if event is InputEventKey:
+			retry_key = OS.get_keycode_string(event.physical_keycode if event.physical_keycode else event.keycode)
+			break
+	_footer.text = "Enter: Continue   %s: Retry   Esc: Pause   F1: Exit" % retry_key
 
 
 func _make_label(parent: Control, font_size: int) -> Label:

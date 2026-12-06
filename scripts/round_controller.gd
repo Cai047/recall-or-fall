@@ -11,8 +11,9 @@ const FROZEN_LEVEL := 4
 const WAIT_LEVEL := 5
 const WARM_LEVEL := 6
 const SEQUENCE_LEVEL := 7
-const LAST_LEVEL := SEQUENCE_LEVEL
 const RING_LEVEL := BoardReplay.RING_LEVEL
+const LAST_LEVEL := RING_LEVEL
+const FAILURE_FALL_TIMEOUT := 2.5
 const ENDLESS_HINT_EXTRA_SECONDS := 2.0
 const WAIT_SECONDS := 3.0
 const POINTS_PER_ROUND := [30, 30, 40]
@@ -83,6 +84,10 @@ var result: Result
 var tile_color_ids := PackedInt32Array()
 var last_layout_seed: int
 var sprint_tutorial := false
+var ui_managed := false
+var ring_only: bool:
+	get:
+		return _ring_only
 
 var colors_visible: bool:
 	get:
@@ -98,6 +103,7 @@ var _layout_seeds := RandomNumberGenerator.new()
 var _initial_replay: BoardReplay
 var _endless_sequence_length := 0
 var _fall_retry_remaining := -1.0
+var _failure_fall_remaining := -1.0
 var _skip_sprint_tutorial := false
 var _ring_only := false
 var _routes_by_start := {}
@@ -132,7 +138,7 @@ func initialize(arena: SkyArena, player: RecallPlayer, hud: CanvasLayer) -> void
 
 func _configure_level() -> void:
 	grid_size = 3 if mode_level == 1 else 4
-	_ring_only = level == RING_LEVEL
+	_ring_only = mode_level == RING_LEVEL
 	if _ring_only:
 		grid_size = BoardGenerator.MAX_SIDE
 	color_count = 3 if mode_level <= 2 else 4
@@ -153,6 +159,7 @@ func _configure_level() -> void:
 
 func start_round() -> void:
 	_fall_retry_remaining = -1.0
+	_failure_fall_remaining = -1.0
 	result = null
 	target_color_id = -1
 	target_sequence.clear()
@@ -170,6 +177,8 @@ func restart_round() -> void:
 		lives = _starting_lives
 		score = 0
 		_skip_sprint_tutorial = false
+		_ring_only = false
+		_endless_sequence_length = 0
 		_configure_level()
 	elif result != null and result.passed:
 		_advance_round()
@@ -177,13 +186,15 @@ func restart_round() -> void:
 
 
 func next_round() -> void:
-	if not rounds_enabled or lives <= 0 or phase == Phase.GAME_OVER:
+	if "--debug-gameplay" not in OS.get_cmdline_user_args() or not rounds_enabled or lives <= 0 or phase == Phase.GAME_OVER:
 		return
 	_advance_round()
 	start_round()
 
 
 func _advance_round() -> void:
+	if _ring_only and mode_level != RING_LEVEL:
+		_configure_level()
 	if round_in_level < ROUNDS_PER_LEVEL:
 		round_in_level += 1
 	else:
@@ -199,6 +210,8 @@ func _advance_round() -> void:
 
 
 func _on_reset_requested() -> void:
+	if ui_managed and phase == Phase.GAME_OVER:
+		return
 	if phase == Phase.GAME_OVER or (phase == Phase.RESULT and result.passed):
 		restart_round()
 
@@ -248,7 +261,10 @@ func _process(delta: float) -> void:
 				if seconds_remaining == 0.0:
 					restart_round()
 					return
-			else:
+			elif _failure_fall_remaining >= 0.0:
+				_failure_fall_remaining = maxf(0.0, _failure_fall_remaining - delta)
+				if _failure_fall_remaining == 0.0:
+					_on_player_fell()
 				return
 		Phase.GAME_OVER:
 			return
@@ -303,6 +319,7 @@ func _change_phase(next_phase: Phase) -> void:
 		Phase.RESULT:
 			_set_movement_allowed(false)
 			seconds_remaining = 2.0 if result.passed else 0.0
+			_failure_fall_remaining = -1.0 if result.passed else FAILURE_FALL_TIMEOUT
 			_arena.set_colors_visible(true)
 			if mode_level == SEQUENCE_LEVEL and result.reason == Result.Reason.WRONG_COLOR:
 				_arena.keep_matching_tiles(target_color_id, _player)
@@ -431,19 +448,21 @@ func _publish_state() -> void:
 func _set_movement_allowed(allowed: bool) -> void:
 	movement_allowed = allowed
 	_player.controls_enabled = allowed and _player.mouse_captured
-	if not _player.controls_enabled:
+	if not _player.controls_enabled and (not ui_managed or not allowed):
 		_player.velocity.x = 0.0
 		_player.velocity.z = 0.0
 
 
 func _on_player_fell() -> void:
-	if phase == Phase.GAME_OVER:
+	if phase == Phase.GAME_OVER or auto_retry_pending:
 		return
+	_failure_fall_remaining = -1.0
 	if result == null:
 		_finish_round(Result.Reason.FELL)
+	_failure_fall_remaining = -1.0
 	_player.velocity = Vector3.ZERO
 	_player.set_physics_process(false)
-	if lives == 0:
+	if lives <= 0:
 		_change_phase(Phase.GAME_OVER)
 	elif not result.passed:
 		_fall_retry_remaining = fall_retry_seconds
