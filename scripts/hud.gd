@@ -130,7 +130,11 @@ func update_capture_hint(captured: bool) -> void:
 func update_round(controller: Controller, target_color: Color, target_color_name: String) -> void:
 	var endless := controller.level > Controller.LAST_LEVEL
 	var show_ready := endless and controller.phase == Controller.Phase.READY
-	var mode_name := "Sprint Tutorial" if controller.sprint_tutorial else _mode_name(controller.mode_level)
+	var variations := controller.get_active_variations()
+	var names := PackedStringArray()
+	for variation in variations:
+		names.append(_mode_name(variation))
+	var mode_name := "Sprint Tutorial" if controller.sprint_tutorial else " + ".join(names)
 	var stage: String
 	if endless:
 		stage = "Endless · Round %d" % controller.endless_round
@@ -151,11 +155,11 @@ func update_round(controller: Controller, target_color: Color, target_color_name
 		return
 
 	var seconds := ceili(controller.seconds_remaining)
-	var sequence_mode := controller.mode_level == Controller.SEQUENCE_LEVEL
+	var sequence_mode := controller.check_variation(Controller.SEQUENCE_LEVEL)
 	match controller.phase:
 		Controller.Phase.READY:
 			_phase.text = "Get ready · %ds" % seconds
-			_instruction.text = _ready_hint(controller)
+			_instruction.text = _ready_hint(controller, variations)
 			if show_ready:
 				_ready_heading.text = _phase.text
 				_ready_mode.text = mode_name
@@ -211,11 +215,20 @@ func _mode_name(mode: int) -> String:
 	return "Single Target"
 
 
-func _ready_hint(controller: Controller) -> String:
+func _ready_hint(controller: Controller, variations: PackedInt32Array) -> String:
 	if controller.sprint_tutorial:
 		return "Hold Shift to sprint to the far row. The timer starts when you move."
-	match controller.mode_level:
+	var hints := PackedStringArray()
+	for variation in variations:
+		hints.append(_rule_hint(variation, controller))
+	return "\n".join(hints)
+
+
+func _rule_hint(variation: int, controller: Controller) -> String:
+	match variation:
 		Controller.FROZEN_LEVEL:
+			if controller.check_variation(Controller.WAIT_LEVEL):
+				return "Memorize from where you stand. Wait 3 seconds."
 			return "Memorize from where you stand. Move when the board turns gray."
 		Controller.WAIT_LEVEL:
 			return "Memorize the board, then wait %ds for your target." % int(Controller.WAIT_SECONDS)
@@ -231,15 +244,16 @@ func _ready_hint(controller: Controller) -> String:
 
 
 func _memory_hint(controller: Controller) -> String:
-	match controller.mode_level:
-		Controller.FROZEN_LEVEL:
-			return "Look around. You can move when the tiles turn gray."
-		Controller.WAIT_LEVEL:
-			return "Remember the colors. Your target appears after the wait."
-		Controller.WARM_LEVEL:
-			return "Move around and memorize the four warm shades."
-		Controller.SEQUENCE_LEVEL:
-			return "Memorize the colors. Your targets appear when the board turns gray."
+	if controller.check_variation(Controller.FROZEN_LEVEL):
+		if controller.check_variation(Controller.WAIT_LEVEL):
+			return "Look around. Stay still until the target prompt appears."
+		return "Look around. You can move when the tiles turn gray."
+	if controller.check_variation(Controller.WAIT_LEVEL):
+		return "Remember the colors. Your target appears after the wait."
+	if controller.check_variation(Controller.WARM_LEVEL):
+		return "Move around and memorize the four warm shades."
+	if controller.check_variation(Controller.SEQUENCE_LEVEL):
+		return "Memorize the colors. Your targets appear when the board turns gray."
 	return "Remember where each color is."
 
 

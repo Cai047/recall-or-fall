@@ -17,7 +17,22 @@ const ENDLESS_HINT_EXTRA_SECONDS := 2.0
 const WAIT_SECONDS := 3.0
 const POINTS_PER_ROUND := [30, 30, 40]
 
-const ENDLESS_VARIATIONS := [FROZEN_LEVEL, WAIT_LEVEL, WARM_LEVEL, SEQUENCE_LEVEL, RING_LEVEL]
+const ENDLESS_VARIATION_SETS := [
+	
+	[FROZEN_LEVEL], [WAIT_LEVEL], [WARM_LEVEL],
+	[SEQUENCE_LEVEL], [RING_LEVEL],
+	
+	[FROZEN_LEVEL, WAIT_LEVEL],
+	[FROZEN_LEVEL, WARM_LEVEL],
+	[FROZEN_LEVEL, SEQUENCE_LEVEL],
+	[WAIT_LEVEL, WARM_LEVEL],
+	[WAIT_LEVEL, SEQUENCE_LEVEL],
+	[WARM_LEVEL, SEQUENCE_LEVEL],
+	[FROZEN_LEVEL, RING_LEVEL],
+	[WAIT_LEVEL, RING_LEVEL],
+	[WARM_LEVEL, RING_LEVEL],
+	[SEQUENCE_LEVEL, RING_LEVEL],
+]
 
 class Result:
 	extends RefCounted
@@ -61,6 +76,7 @@ var phase: Phase = Phase.READY
 var level := 1
 var round_in_level := 1
 var mode_level := 1
+var combo_variations := PackedInt32Array()
 var endless_round: int:
 	get:
 		return maxi(0, (level - LAST_LEVEL - 1) * ROUNDS_PER_LEVEL + round_in_level)
@@ -126,6 +142,7 @@ func initialize(arena: SkyArena, player: RecallPlayer, hud: CanvasLayer) -> void
 	if _initial_replay != null:
 		level = _initial_replay.level
 		mode_level = _initial_replay.mode_level
+		combo_variations = _initial_replay.combo_variations
 		round_in_level = _initial_replay.round_in_level
 		_endless_sequence_length = _initial_replay.sequence_length
 	_configure_level()
@@ -135,7 +152,7 @@ func initialize(arena: SkyArena, player: RecallPlayer, hud: CanvasLayer) -> void
 
 func _configure_level() -> void:
 	grid_size = 3 if mode_level == 1 else 4
-	_ring_only = mode_level == RING_LEVEL
+	_ring_only = mode_level == RING_LEVEL or combo_variations.has(RING_LEVEL)
 	if _ring_only:
 		grid_size = BoardGenerator.WIDE_RING_SIDE if level == RING_LEVEL else BoardGenerator.MAX_SIDE
 	color_count = 3 if mode_level <= 2 else 4
@@ -146,21 +163,27 @@ func _configure_level() -> void:
 		2:
 			memorize_seconds = 2.0
 			move_seconds = 3.0
-		RING_LEVEL:
-			memorize_seconds = 3.0
-			move_seconds = 5.0
 		_:
 			if check_variation(SEQUENCE_LEVEL):
 				memorize_seconds = 4.0
 			else:
 				memorize_seconds = 3.0
-			move_seconds = 3.0
+			move_seconds = 5.0 if _ring_only else 3.0
 
 
 func check_variation(variation_level: int) -> bool:
 	if variation_level == RING_LEVEL:
 		return _ring_only
-	return mode_level == variation_level
+	return mode_level == variation_level or combo_variations.has(variation_level)
+
+
+# for HUD
+func get_active_variations() -> PackedInt32Array:
+	var variations := PackedInt32Array([mode_level])
+	variations.append_array(combo_variations)
+	if _ring_only and not variations.has(RING_LEVEL):
+		variations.append(RING_LEVEL)
+	return variations
 
 
 func start_round() -> void:
@@ -179,6 +202,7 @@ func restart_round() -> void:
 		level = 1
 		round_in_level = 1
 		mode_level = 1
+		combo_variations.clear()
 		_endless_sequence_length = 0
 		lives = _starting_lives
 		score = 0
@@ -204,11 +228,14 @@ func _advance_round() -> void:
 		level += 1
 		round_in_level = 1
 	if level > LAST_LEVEL:
-		mode_level = ENDLESS_VARIATIONS.pick_random()
+		var variations: Array = ENDLESS_VARIATION_SETS.pick_random()
+		mode_level = variations[0]
+		combo_variations = PackedInt32Array(variations.slice(1))
 		_endless_sequence_length = randi_range(2, 3) if check_variation(SEQUENCE_LEVEL) else 0
 		_configure_level()
-	elif round_in_level == 1 or sprint_tutorial or mode_level != level:
+	elif round_in_level == 1 or sprint_tutorial or mode_level != level or not combo_variations.is_empty():
 		mode_level = level
+		combo_variations.clear()
 		_endless_sequence_length = 0
 		_configure_level()
 
@@ -399,6 +426,7 @@ func get_board_replay_code() -> String:
 	replay.level = level
 	replay.round_in_level = round_in_level
 	replay.mode_level = mode_level
+	replay.combo_variations = combo_variations
 	replay.ring_only = _ring_only
 	replay.ring_layout_version = _ring_layout_version
 	if _endless_sequence_length > 0 and check_variation(SEQUENCE_LEVEL):
