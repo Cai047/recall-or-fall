@@ -2,6 +2,9 @@ extends SceneTree
 ## Run: Godot --headless --path . --script res://tests/smoke_test.gd
 ## Exercises real scene collisions, input, camera motion, and imported animation.
 
+# The main scene overrides the player scene's default sprint speed.
+const EXPECTED_SPRINT_SPEED := 6.8
+
 var failures: Array[String] = []
 var checks: int = 0
 var player: CharacterBody3D
@@ -79,8 +82,8 @@ func _run() -> void:
 	_check(animation_tree != null and animation_tree.active,
 		"The character's idle/walk/run/sprint animation blending is active.")
 	_check(is_equal_approx(float(player.get("run_speed")), 5.2)
-		and is_equal_approx(float(player.get("sprint_speed")), 6.0),
-		"Normal running remains 5.2 m/s and sprinting is a restrained 6.0 m/s.")
+		and is_equal_approx(float(player.get("sprint_speed")), EXPECTED_SPRINT_SPEED),
+		"Normal running remains 5.2 m/s and the main scene configures sprint at 6.8 m/s.")
 	_check(_action_has_key("sprint", KEY_SHIFT), "Shift is mapped to the sprint action.")
 	_check(_action_has_key("move_forward", KEY_UP) and _action_has_key("move_backward", KEY_DOWN)
 		and _action_has_key("move_left", KEY_LEFT) and _action_has_key("move_right", KEY_RIGHT),
@@ -177,9 +180,9 @@ func _run() -> void:
 		"Holding Shift while moving blends gradually into the ninja sprint pose.")
 	await _frames(21)
 	var sprinting_speed := Vector2(player.velocity.x, player.velocity.z).length()
-	_check(sprinting_speed > 5.9 and sprinting_speed <= 6.01
+	_check(absf(sprinting_speed - EXPECTED_SPRINT_SPEED) < 0.01
 		and float(player.get("sprint_blend")) > 0.95,
-		"Shift plus movement reaches the 6.0 m/s cap and the full ninja sprint pose.")
+		"Shift plus movement reaches the configured sprint speed and the full ninja sprint pose.")
 	_check(absf(float(animation_tree.get("parameters/Sprint/blend_amount"))
 		- float(player.get("sprint_blend"))) < 0.001,
 		"The sprint blend drives the AnimationTree's Sprint blend node.")

@@ -51,6 +51,7 @@ func bind(controller: RoundController, player: RecallPlayer) -> void:
 	_music.play()
 	_round.state_changed.connect(_sync_round)
 	_round.round_finished.connect(_on_result)
+	_round.sequence_step_completed.connect(_on_sequence_step)
 	player.mouse_capture_changed.connect(_on_capture)
 	_on_capture(player.mouse_captured)
 
@@ -66,7 +67,9 @@ func _sync_round() -> void:
 			_effects.stop()
 		if _captured and _ducked:
 			_play(_bank.move)
-	if phase != RoundController.Phase.MOVE:
+	# In a color sequence the step chime marks a fresh timer. A tick here
+	# would replace it on the same audio player before it could be heard.
+	if phase != RoundController.Phase.MOVE or _round.check_variation(RoundController.SEQUENCE_LEVEL):
 		return
 	var second := ceili(_round.seconds_remaining)
 	if second == _last_second:
@@ -74,6 +77,11 @@ func _sync_round() -> void:
 	_last_second = second
 	if _captured and second >= 1 and second <= _bank.ticks.size():
 		_play(_bank.ticks[second - 1])
+
+
+func _on_sequence_step() -> void:
+	if _captured:
+		_play(_bank.success)
 
 
 func _on_result(result: RoundController.Result) -> void:

@@ -7,6 +7,7 @@ signal mouse_capture_changed(captured: bool)
 signal respawned
 signal sprint_unlock_changed(unlocked: bool)
 signal reset_requested
+signal next_round_requested
 signal fell
 
 @export var walk_speed: float = 1.8
@@ -73,6 +74,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			reset_requested.emit()
 		else:
 			reset_to_spawn()
+		get_viewport().set_input_as_handled()
+	elif (event is InputEventKey and event.physical_keycode == KEY_N
+			and event.pressed and not event.echo and next_round_requested.has_connections()):
+		next_round_requested.emit()
 		get_viewport().set_input_as_handled()
 
 
