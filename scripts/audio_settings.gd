@@ -64,6 +64,9 @@ func _on_capture_changed(captured: bool) -> void:
 
 func _copy_board(controller: RoundController, button: Button) -> void:
 	var code := controller.get_board_replay_code()
+	if code.is_empty():
+		button.text = "Draw the first round to get its board code."
+		return
 	if DisplayServer.has_feature(DisplayServer.FEATURE_CLIPBOARD):
 		DisplayServer.clipboard_set(code)
 		button.text = "Copied " + code

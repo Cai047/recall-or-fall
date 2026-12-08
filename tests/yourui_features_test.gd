@@ -17,6 +17,7 @@ const Graphics = preload(
 
 var _checks := 0
 var _failures := 0
+var _retry_respawns := 0
 
 
 func _initialize() -> void:
@@ -53,20 +54,13 @@ func _run() -> void:
 	var arena := tutorial.arena
 
 	_check(
-		tutorial.step == Tutorial.Step.WELCOME,
-		"Tutorial starts at welcome"
+		tutorial.step == Tutorial.Step.MOVEMENT,
+		"Tutorial opens on movement practice"
 	)
 
 	_check(
 		arena.grid_size == 3,
 		"Tutorial uses a 3 x 3 board"
-	)
-
-	tutorial._begin_movement()
-
-	_check(
-		tutorial.step == Tutorial.Step.MOVEMENT,
-		"Movement step initializes"
 	)
 
 	tutorial._begin_memorize()
@@ -79,9 +73,9 @@ func _run() -> void:
 	_check(
 		is_equal_approx(
 			tutorial.remaining,
-			Tutorial.MEMORIZE_SECONDS
+			6.0
 		),
-		"Memorization timer initializes correctly"
+		"Memorization gives the player six seconds"
 	)
 
 	var target := arena.get_tile_body(
@@ -126,8 +120,8 @@ func _run() -> void:
 	tutorial._begin_recall()
 
 	_check(
-		tutorial.step == Tutorial.Step.RECALL,
-		"Recall step initializes"
+		tutorial.step == Tutorial.Step.RECALL and is_equal_approx(tutorial.remaining, 5.0),
+		"Recall gives the player a fresh five seconds"
 	)
 
 	_check(
@@ -204,18 +198,33 @@ func _run() -> void:
 		"Failure enters retry state"
 	)
 
-	tutorial.retry_step()
+	var retry := InputEventKey.new()
+	retry.keycode = KEY_R
+	retry.physical_keycode = KEY_R
+	retry.pressed = true
+	tutorial.player.respawned.connect(func(): _retry_respawns += 1)
+	tutorial.player.set_mouse_captured(false)
+	root.push_input(retry, true)
+	_check(tutorial.step == Tutorial.Step.FAILED and _retry_respawns == 0, "R cannot retry while the standalone tutorial is paused")
+	tutorial.player.set_mouse_captured(true)
+	root.push_input(retry, true)
 
 	_check(
-		tutorial.step == Tutorial.Step.MEMORIZE,
-		"Retry returns to memorization"
+		tutorial.step == Tutorial.Step.MEMORIZE and _retry_respawns == 1,
+		"R retries the current step exactly once in the standalone tutorial"
 	)
+	retry.echo = true
+	root.push_input(retry, true)
+	_check(_retry_respawns == 1, "Holding R does not repeat the retry")
+	retry.echo = false
+	retry.pressed = false
+	root.push_input(retry, true)
 
 	tutorial.reset_tutorial()
 
 	_check(
-		tutorial.step == Tutorial.Step.WELCOME,
-		"Full reset returns to welcome"
+		tutorial.step == Tutorial.Step.MOVEMENT,
+		"Full reset returns to movement practice"
 	)
 
 	_check(

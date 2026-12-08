@@ -70,15 +70,8 @@ func _ready() -> void:
 	column.add_child(_progress)
 
 	var footer := _make_label(column, 13)
-
-	footer.text = (
-		"Enter: Continue   R: Retry   T: Reset   F1: Exit"
-	)
-
-	footer.add_theme_color_override(
-		"font_color",
-		Color("b9cddd")
-	)
+	footer.text = "R · Retry this step     Esc · Pause     F1 · Exit"
+	footer.add_theme_color_override("font_color", Color("b9cddd"))
 
 
 func _make_label(parent: Control, font_size: int) -> Label:

@@ -18,6 +18,8 @@ func _initialize() -> void:
 func _run() -> void:
 	_test_generator()
 	_test_map()
+	_test_ring()
+	_test_white_ring()
 	var scene := (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	var round_node: RoundController = scene.get_node("RoundController")
 	round_node.replay_layout_seed = 31
@@ -75,9 +77,111 @@ func _test_generator() -> void:
 	var code := Replay.new(5, 7, 4294967295).code()
 	var parsed: Replay = Replay.parse(code, 9)
 	_check(parsed != null and parsed.code() == code, "Maximum replay seed round-trips.")
-	var invalid := ["v2-3-3-0", "v1-2-3-0", "v1-3-0-0", "v1-3-10-0", "v1-3-3-4294967296", "v1-3-3-000", ""]
+	for pair in [
+		["v2-4-4-2097-4-2-4", "v3-4-4-2097-4-2-4"],
+		["v2-4-4-2097-5-3-5", "v3-4-4-2097-6-3-6"],
+		["v2-4-4-2097-6-1-6", "v3-4-4-2097-7-1-7"],
+		["v2-4-4-2097-7-1-3", "v5-4-4-2097-9-1-3-0-0"],
+		["v2-4-4-2097-9-2-6", "v5-4-4-2097-11-2-7-2-0"],
+		["v3-4-4-2097-8-1-7", "v5-4-4-2097-9-1-7-2-0"],
+		["v3-4-4-2097-8-3-7", "v5-4-4-2097-9-3-7-3-0"],
+		["v4-4-4-2097-8-1-7-3", "v5-4-4-2097-9-1-7-3-0"],
+		["v4-4-4-2097-8-3-7-2", "v5-4-4-2097-9-3-7-2-0"],
+		["v3-4-4-2097-5-1-5", "v3-4-4-2097-5-1-5"],
+		["v3-4-4-2097-8-3-5", "v5-4-4-2097-9-3-5-0-0"],
+	]:
+		var campaign: Replay = Replay.parse(pair[0], 9)
+		_check(campaign != null and campaign.code() == pair[1], "Replay %s maps to %s." % pair)
+	var invalid := ["v2-3-3-0", "v1-2-3-0", "v1-3-0-0", "v1-3-10-0", "v1-3-3-4294967296", "v1-3-3-000", "",
+		"v2-4-4-1-7-1-7", "v3-4-4-1-7-1-6", "v3-3-4-1-5-1-5", "v3-4-3-1-5-1-5", "v3-4-4-1-8-4-5",
+		"v4-4-4-1-8-1-7-1", "v4-4-4-1-8-1-7-4", "v4-4-4-1-7-1-7-3", "v4-4-4-1-8-1-5-2",
+		"v4-4-4-1-8-1-7", "v3-4-4-1-8-1-7-2"]
 	for value in invalid:
 		_check(Replay.parse(value, 9) == null, "Reject malformed or unsupported replay '%s'." % value)
+
+
+func _test_ring() -> void:
+	var routes_script := preload("res://scripts/sequence_route.gd")
+	var valid := true
+	for layout_seed in range(100):
+		var layout := Generator.generate(5, palette, 4, layout_seed, true)
+		valid = valid and layout.size() == 25 and layout.count(-1) == 9
+		for color_id in 4:
+			valid = valid and layout.count(color_id) == 4
+		var route: Dictionary = routes_script.build(5, palette, layout_seed, 3, true)
+		valid = valid and route["layout"] == layout and route["routes"].size() == 16
+		for start: Vector2i in route["routes"]:
+			var current := start
+			for target: int in route["routes"][start]:
+				var found := false
+				for direction: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+					var candidate := current + direction
+					if candidate.x >= 0 and candidate.x < 5 and candidate.y >= 0 and candidate.y < 5 and layout[candidate.y * 5 + candidate.x] == target:
+						current = candidate
+						found = true
+						break
+				valid = valid and found
+	_check(valid, "One hundred ring seeds preserve nine holes, balanced colors and walkable routes from every perimeter tile.")
+	for code in ["v5-5-4-317-8-1-8-0-1", "v5-5-4-317-9-2-8-0-1", "v5-5-4-317-9-3-7-3-1"]:
+		var replay: Replay = Replay.parse(code, 9)
+		_check(replay != null and replay.ring_only and replay.code() == code, "Ring layout and sampled mode round-trip: " + code)
+	for code in ["v5-4-4-317-8-1-8-0-1", "v5-5-3-317-8-1-8-0-1", "v5-5-4-317-8-1-8-0-0", "v5-5-4-317-8-1-8-2-1", "v5-5-4-317-9-1-7-0-1", "v5-5-4-317-8-1-8-0-2"]:
+		_check(Replay.parse(code, 9) == null, "Reject inconsistent ring replay: " + code)
+	var map := BoardMap.new()
+	var layout := Generator.generate(5, palette, 4, 317, true)
+	_check(map.replace(5, layout, 9) and map.cell_at(Vector3.ZERO, 3.7, 0.025) == BoardMap.INVALID_CELL
+		and map.active_colors().size() == 4, "Ring holes do not become walkable cells or target colors.")
+
+
+func _test_white_ring() -> void:
+	var white := 8
+	var cells := Generator.ring_cells(5)
+	var layouts := {}
+	var white_on_first := {}
+	var map := BoardMap.new()
+	for layout_seed in range(100):
+		var layout := Generator.generate(5, palette, 4, layout_seed, true, white)
+		var accepted := map.replace(5, layout, palette.size(), white)
+		_check(accepted, "White ring produces a valid map for seed %d." % layout_seed)
+		if not accepted:
+			continue
+		var targets := map.active_colors()
+		targets.sort()
+		var valid := layout.count(-1) == 9 and layout.count(white) == 8
+		for color_id in 4:
+			valid = valid and layout.count(color_id) == 2
+		for index in cells.size():
+			var cell := cells[index]
+			var color_id := map.color_at(cell)
+			var next := cells[(index + 1) % cells.size()]
+			var opposite := cells[(index + 8) % cells.size()]
+			valid = valid and (color_id == white) != (map.color_at(next) == white)
+			valid = valid and color_id == map.color_at(opposite)
+			valid = valid and map.cell_at(map.local_center(cell, 3.7, 0.025), 3.7, 0.025) == cell
+		_check(valid and targets == PackedInt32Array([0, 1, 2, 3]),
+			"Eight walkable decoys alternate with evenly distributed target colors for seed %d." % layout_seed)
+		_check(layout == Generator.generate(5, palette, 4, layout_seed, true, white),
+			"The white ring reproduces from its seed.")
+		layouts[layout] = true
+		white_on_first[map.color_at(cells[0]) == white] = true
+	_check(layouts.size() > 2 and white_on_first.size() == 2, "Seeds vary both the white slots and the colored positions.")
+	for version in ["v5", "v6", "v7", "v8", "v9"]:
+		var code := "%s-5-4-317-8-1-8-0-1" % version
+		var replay: Replay = Replay.parse(code, 9)
+		_check(replay != null and replay.white_ring == (version != "v5")
+			and replay.shifting_ring == (version in ["v7", "v8", "v9"])
+			and replay.variable_ring_shift == (version in ["v8", "v9"])
+			and replay.physical_ring_shift == (version == "v9") and replay.code() == code,
+			"Ring replay keeps the recorded layout variant: " + code)
+	for version in ["v7", "v8", "v9"]:
+		_check(Replay.parse("%s-5-4-317-9-1-6-0-1" % version, 9) == null,
+			"A moving-ring replay requires ring mode.")
+	for version in ["v8", "v9"]:
+		var endless_code := "%s-5-4-317-9-2-8-0-1" % version
+		var endless_ring: Replay = Replay.parse(endless_code, 9)
+		_check(endless_ring != null and endless_ring.variable_ring_shift
+			and endless_ring.physical_ring_shift == (version == "v9") and endless_ring.code() == endless_code,
+			"An endless variable-shift round preserves its replay seed and counting unit: " + version)
 
 
 func _test_map() -> void:
@@ -102,6 +206,7 @@ func _test_lookup(arena: SkyArena, round_node: RoundController) -> void:
 	for side in range(3, 6):
 		round_node.grid_size = side
 		round_node.restart_round()
+		round_node.confirm_level_intro()
 		var expected := Generator.generate(side, palette, 3, 31)
 		_check(expected == round_node.tile_color_ids, "READY generates requested %dx%d replay." % [side, side])
 		arena.set_colors_visible(false)
@@ -140,7 +245,9 @@ func _test_audio(scene: Node, round_node: RoundController, player: RecallPlayer,
 	round_node.set_process(false)
 	round_node._process(round_node.ready_seconds)
 	round_node._process(round_node.memorize_seconds)
-	round_node._process(0.0)
+	_check(round_node.phase == RoundController.Phase.WAIT and is_equal_approx(round_node.seconds_remaining, 2.0)
+		and effects.stream != audio._bank.move, "The move cue waits through the ordinary two-second delay.")
+	round_node._process(2.0)
 	_check(round_node.phase == RoundController.Phase.MOVE and effects.stream == audio._bank.move,
 		"Entering MOVE plays the start cue.")
 	round_node._process(2.0)

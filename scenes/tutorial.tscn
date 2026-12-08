@@ -1,5 +1,5 @@
 
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://scripts/tutorial/tutorial_controller.gd" id="1"]
 
@@ -8,6 +8,10 @@
 [ext_resource type="PackedScene" path="res://scenes/player.tscn" id="3"]
 
 [ext_resource type="Script" path="res://scripts/visual/visual_manager.gd" id="4"]
+
+[ext_resource type="PackedScene" path="res://scenes/round_reveal.tscn" id="5"]
+[ext_resource type="PackedScene" path="res://scenes/success_feedback.tscn" id="6"]
+[ext_resource type="Script" path="res://scripts/tutorial/tutorial_audio.gd" id="7"]
 
 [node name="Tutorial" type="Node3D"]
 script = ExtResource("1")
@@ -19,3 +23,16 @@ position = Vector3(0, 0.12, 0)
 
 [node name="VisualManager" type="CanvasLayer" parent="."]
 script = ExtResource("4")
+
+[node name="RoundReveal" parent="." instance=ExtResource("5")]
+
+[node name="SuccessFeedback" parent="." instance=ExtResource("6")]
+
+[node name="RoundAudio" type="Node" parent="."]
+script = ExtResource("7")
+
+[connection signal="step_changed" from="." to="RoundAudio" method="on_step_changed"]
+[connection signal="recall_clock_changed" from="." to="RoundAudio" method="play_countdown"]
+[connection signal="restart_countdown_changed" from="." to="RoundReveal" method="darken_before_restart"]
+[connection signal="respawned" from="Player" to="RoundReveal" method="reveal_board"]
+[connection signal="respawned" from="Player" to="SuccessFeedback" method="clear"]

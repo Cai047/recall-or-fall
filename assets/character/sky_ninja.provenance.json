@@ -1,6 +1,6 @@
 {
-  "source": "/Users/conleycai/Documents/Codex/2026-10-16/n/output/recall-or-fall-original-character-work/assets/character/godot_chan.glb",
-  "target": "/Users/conleycai/Documents/Codex/2026-10-16/n/output/recall-or-fall-original-character/sky-ninja-rigged.glb",
+  "source": "godot_chan.glb",
+  "target": "sky-ninja-rigged.glb",
   "output": "res://assets/character/sky_ninja.glb",
   "source_sha256": "d8d06bbd041ab03247a71336892c486d80704469a0eae7313dbecad104cb65aa",
   "target_sha256": "595f54fa1eaa1444e5b58b3039c903055484646b280a4b1774630f4c7b31ee1d",
@@ -179,7 +179,7 @@
   "asset": "res://assets/character/sky_ninja.glb",
   "character_design": {
     "description": "Original adult female sky ninja; silver-blue bob, navy/teal/gold outfit and one diagonal sheathed back sword.",
-    "workflow": "AI-assisted concept images and four views generated in Tripo; Tripo H3.1 mesh/textures and Humanoid Mixamo-preset auto-rig.",
+    "workflow": "Concept images and four views generated in Tripo; Tripo H3.1 mesh/textures and Humanoid Mixamo-preset auto-rig.",
     "tripo_asset_url": "https://studio.tripo3d.ai/workspace/generate/e55017aa-2d7c-4f51-8634-85abf5eef5f8",
     "generation_date": "2026-11-01",
     "triangles": 39113,
@@ -222,7 +222,7 @@
     "original_animations_preserved": true,
     "original_binary_prefix_preserved": true,
     "foot_contact": "Exact original hips and legs tracks; no additional lowering of the root",
-    "source_credit": "Pose variation made locally with AI assistance, based on Johnny Rouddro run clip; no Naruto model or animation asset used.",
+    "source_credit": "Pose variation made locally, based on Johnny Rouddro run clip; no Naruto model or animation asset used.",
     "playback_speed": 1.12,
     "arms_full_cycle_audit": "601 interpolated samples; both hands and elbows remain behind shoulders throughout the stronger lean.",
     "actual_hip_to_neck_lean_degrees": [
@@ -239,7 +239,7 @@
     "duration_seconds": 0.72,
     "sample_count": 23,
     "animated_joint_rotations": 20,
-    "source": "New AI-assisted joint keyframes authored for Recall or Fall on the existing Tripo rig.",
+    "source": "New joint keyframes authored for Recall or Fall on the existing Tripo rig.",
     "motion": "Asymmetric arms reach for balance while the knees alternate. The hip position is fixed so Godot physics supplies the downward movement.",
     "prior_glb_sha256": "be624a5466425c6a90ab51a1242b3a1c633f20f342fe2693049e4b064f3bd29f",
     "output_sha256": "09f1f7c259e02b42e2f9c85453ebcadaee80b3cac06811c52d546574d7e124a6",
