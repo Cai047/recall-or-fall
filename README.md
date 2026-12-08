@@ -73,17 +73,17 @@ These claims are based on *Recall or Fall*. My main role was Animation and Visua
 
 **What did you do, and why does it demonstrate this competency at the level you're claiming?**
 
-In one early build I tried, an extra confirmation screen made me stop before I could practice sprinting. A later version let me move right away, but practice still took the place of the first scored round of Level 3. I wanted players to try sprinting as soon as it unlocked, before the four-color challenge began. I moved the lesson between Levels 2 and 3 and asked for “Sprint Unlocked” to be as prominent as the level titles. The prompt tells players to hold their sprint key and head for the cyan tiles.
+I played two versions of the sprint lesson. In the first, I had to press another key before I could move. In the second, I could move right away, but the practice was still part of Level 3's scored rounds. I decided to keep the second version's immediate movement and put practice just after Level 2, when sprint unlocks. That gives the player a chance to learn the new control before they have to memorize four colors.
 
-I kept the immediate movement and the countdown that starts when players move, so they can read the prompt at their own pace. A failed attempt retries without costing a life, and completing practice opens the regular Level 3 introduction without changing the score. I replayed the transition from Level 2 and could go straight from the unlock prompt into practice. The automated checks confirmed that standing still or holding Shift alone leaves the clock stopped, actual movement starts it, and practice preserves lives and score.
+When I tried the new transition, I asked for “Sprint Unlocked” to be white and the same size as the “Four Colors” title. I wanted the player to see what had unlocked first, then read the instruction to hold Shift and run to the cyan tiles. I replayed the end of Level 2 and could go straight from reading the prompt to trying the move. I kept that flow. The Godot checks confirmed that the timer waits for actual movement, that a failed attempt gives a free retry, and that finishing practice opens the regular Level 3 introduction with the same score and lives.
 
 **What was your individual contribution?**
 
-I noticed the pause while playing, chose when practice should happen, and specified how prominent the unlock message should be. I tried the revised flow myself and used that comparison to decide to keep it.
+I identified the two interruptions in play, chose where the lesson fit, and specified how the unlock and instructions should appear. My own replay let me compare the order and feel of the screens. The automated checks verified the timing, retry, and score rules behind that experience.
 
 **What assistance did you receive?**
 
-The change built on Kai's sprint lesson and Sam's UI. Codex helped implement my changes and write and run the automated checks.
+I built on Kai's sprint lesson and Sam's UI. I asked Codex to connect my chosen flow to the round controller and HUD, including free retries and the return to Level 3. Codex also wrote and ran the Godot checks I cite above.
 
 #### Versioning and Team Development · Developed
 
@@ -94,31 +94,32 @@ The change built on Kai's sprint lesson and Sam's UI. Codex helped implement my 
 
 **What did you do, and why does it demonstrate this competency at the level you're claiming?**
 
-I kept my gameplay proposal on its own branch and targeted Kai's `rounds-per-level` branch. This gave Kai a build with both sets of changes so we could try them together. When I added checkpoints and the shifting ring, I based the follow-up on Sam's updated UI branch so the review showed the new gameplay changes against his current UI. I documented what to try in each PR. GitHub records Kai merging #8 and Sam merging #9.
+I wanted Kai and the team to try my rule changes alongside Kai's existing rounds before deciding what belonged in the final game. I chose to keep the proposal separate from my animation branch and use a draft PR targeting Kai's `rounds-per-level` branch. I gave the team a branch they could run and pointed out two things to try, the wait in Level 5 and the time allowed for a three-color sequence. For the later checkpoint and shifting-ring changes, I chose Sam's active UI branch as the review target so he could test the gameplay with his latest menus and HUD. Kai merged PR #8 and Sam merged PR #9.
 
 **What was your individual contribution?**
 
-I decided which changes to group, which branch each PR should target, and what I wanted teammates to try in the combined build.
+I made the branch and review decisions. I grouped the changes so each teammate could review them with the system they were working on, and I left the merge decision with that teammate.
 
 **What assistance did you receive?**
 
-Codex helped prepare the branches and PRs and run the Godot checks listed in PR #9.
+I used Codex to carry out the Git commands, prepare the PR descriptions from my instructions, and run the Godot checks listed in PR #9.
 
 #### Code Standards and Review · Developed
 
 **Where can we examine your work?**
 
 - [Removal of the old campaign reset handlers and introduction of `retry_tutorial_step`](https://github.com/Cai047/recall-or-fall/commit/95821c71c03bf9272407285b16ff19bf71351624)
-- [Regression checks for older key bindings](https://github.com/Cai047/recall-or-fall/blob/95821c71c03bf9272407285b16ff19bf71351624/tests/preferences_test.gd#L101-L114)
+- [Check that R preserves the campaign's automatic advance](https://github.com/Cai047/recall-or-fall/blob/95821c71c03bf9272407285b16ff19bf71351624/tests/ui_flow_test.gd#L258-L269)
+- [Regression checks for older key bindings](https://github.com/Cai047/recall-or-fall/blob/95821c71c03bf9272407285b16ff19bf71351624/tests/preferences_test.gd#L101-L111)
 
 **What did you do, and why does it demonstrate this competency at the level you're claiming?**
 
-While testing the game, I flagged the “Continue after round” setting because campaign rounds already advanced automatically. I wanted R to have one clear use in How to Play. The cleanup removed the campaign's old reset handlers, gave the remaining action the specific name `retry_tutorial_step`, and let the tutorial handle the retry. Since older settings could assign R to movement, a regression test loaded those settings, checked that the conflicting movement key moved to an available key, and reloaded the file to verify the other settings were preserved.
+While playing, I saw R listed as “Continue after round” and had to ask what it did. Since campaign rounds already advanced on their own, I asked to remove that extra action from the campaign and agreed to keep R for retrying a step in How to Play. That gave the cleanup a clear rule. The campaign owns round progress, and the tutorial owns its retry. The old campaign reset handlers were removed, and the tutorial now uses `retry_tutorial_step`. One check presses R during the campaign's win feedback and confirms the countdown is still in place. Another loads older settings with R bound to movement and confirms the game picks a free key while preserving the other settings.
 
 **What was your individual contribution?**
 
-I identified the confusing binding and chose to remove it from the campaign while keeping a way to retry the tutorial step.
+I raised the problem from a real playthrough and decided which behavior to remove and which to keep. My feedback set the scope for the code change.
 
 **What assistance did you receive?**
 
-Codex implemented the cleanup, migration, and regression tests and ran the checks.
+I used Codex to trace the old input handlers and implement the cleanup, including the fix for saved key bindings. Codex wrote and ran the regression checks above.
