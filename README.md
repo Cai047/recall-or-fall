@@ -123,3 +123,29 @@ I raised the problem from a real playthrough and decided which behavior to remov
 **What assistance did you receive?**
 
 I used Codex to trace the old input handlers and implement the cleanup, including the fix for saved key bindings. Codex wrote and ran the regression checks above.
+
+### QuantumPhantom-SWMWL3P (BoAlanL)
+
+Role 3: Procedural Content Design and Audio
+
+**Competency:** Code Standards and Review  
+**Level:** Mastered — requested  
+**Evidence:** [Board lookup](https://github.com/Cai047/recall-or-fall/blob/1033fc08b0e785de84b38c34e687460b14d05717/scripts/board_map.gd#L41-L66), [boundary tests](https://github.com/Cai047/recall-or-fall/blob/1033fc08b0e785de84b38c34e687460b14d05717/tests/role3_test.gd#L83-L125), [PR #7 review request](https://github.com/Cai047/recall-or-fall/pull/7) and [audio fix](https://github.com/Cai047/recall-or-fall/commit/3b6e93e121a0fe3df701e806a981ac271bbefa25).  
+**Explanation:** My Role 3 board map gives rendering and scoring the same rule for tile ownership. Hiding a tile preserves its color ID, and a point in the gap between tiles has no owner. The boundary test makes that rule precise: `(2, 0, 2)` is on the last tile, while `(2.001, 0, 2)` is outside. In PR #7, suzkai requested my review of a change that affected round audio. My review recommendation is to keep the rule for whether Sequence is active in the round controller and add a Warm + Sequence regression case. An ordinary round and a Sequence-only round behaved identically before and after the fix. The combined round exposed the defect: the old code replaced the step chime with a countdown tick because it checked only the primary rule. suzkai’s fix preserved the chime when Sequence was the secondary rule.  
+**Cited:** I wrote the Role 3 board implementation with help from ChatGPT, which generated the initial code and tests. ChatGPT also compared the two audio versions and helped draft this claim.
+
+---
+
+**Competency:** Evaluation and Iteration  
+**Level:** Mastered — requested  
+**Evidence:** [Difficulty progression change](https://github.com/Cai047/recall-or-fall/commit/13b4b01dce3d8574c22d967c70ae329c07efc70d), [timed color sequences](https://github.com/Cai047/recall-or-fall/commit/5e8b69347b14fc806e338bafc448e816d6960b3b) and [Role 3 countdown checks](https://github.com/Cai047/recall-or-fall/blob/1033fc08b0e785de84b38c34e687460b14d05717/tests/role3_test.gd#L133-L155).  
+**Explanation:** I played several rounds and suggested increasing the difficulty as players advanced. My feedback was about replayability: once a player knows how to memorize the board and reach a target, later levels need to ask more of that same skill. The team explored two ways to do that. In one revision, suzkai shortened the movement window by half a second on even-numbered levels and the memorization window by half a second on every third level, down to four and three seconds respectively. In another, Cai047 added timed color sequences, so players had to remember an order as well as a location. The tradeoff matters for my audio work: a shorter timer adds pressure, while a consistent countdown still tells the player how much time remains. My contribution to this iteration was the playtest feedback. My teammates implemented the linked changes.  
+**Cited:** I wrote the audio implementation with help from ChatGPT, which generated the initial code and tests. I also tested the audio by playing the game several times. ChatGPT ran the two mixes on a separate copy of the project and helped draft this claim. The reported measurements came from Godot’s audio players.
+
+---
+
+**Competency:** Versioning and Team Development  
+**Level:** Developed — requested  
+**Evidence:** [PR #3 commits](https://github.com/Cai047/recall-or-fall/pull/3/commits), [merge commit](https://github.com/Cai047/recall-or-fall/commit/5377d1f92f26df9fcc7523fa7a4303944aeb85a2) and [integration test](https://github.com/Cai047/recall-or-fall/blob/1033fc08b0e785de84b38c34e687460b14d05717/tests/role3_test.gd#L17-L43).  
+**Explanation:** My Role 3 contribution went through PR #3 under my account, `BoAlanL`. The branch has three focused commits: one for board generation and tile lookup, one for round audio and volume controls, and one that exercises both features through the main game scene. This gives the round-controller developer a specific change to inspect when scoring or countdown behavior changes. On December 2, suzkai merged all three commits into `main`. After two further PR merges, the Role 3 suite passed all 51 checks on a clean export of team commit `1033fc0` in Godot 4.7.2. That later run verifies that the board and audio still worked together after other teammates’ changes.  
+**Cited:** Codex helped prepare the Git submissions, verified the merge, and helped draft this claim. Codex ran the 51 automated checks on the merged project.
