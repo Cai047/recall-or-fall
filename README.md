@@ -114,14 +114,14 @@ Built the tile materials, target highlights, and graphics quality presets. Creat
 
 ## Competency Claims
 
-- [Qiuxiang Cai](#qiuxiang-cai)
+- [Qiuxiang Cai (Cai047)](#qiuxiang-cai-cai047)
 - [QuantumPhantom-SWMWL3P (BoAlanL)](#quantumphantom-swmwl3p-boalanl)
 - [Yourui Yang](#yourui-yang-yyryang-source)
 - [Kai Suzuki](#suzkai)
 
 ---
 
-### Qiuxiang Cai
+### Qiuxiang Cai (Cai047)
 
 **What project or work is this claim based on?**
 
