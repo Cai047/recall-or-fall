@@ -66,6 +66,7 @@ UI typography uses Oxanium under SIL OFL 1.1. See [third-party notices](THIRD_PA
 - [Qiuxiang Cai](#qiuxiang-cai)
 - [QuantumPhantom-SWMWL3P (BoAlanL)](#quantumphantom-swmwl3p-boalanl)
 - [Yourui Yang](#yourui-yang-yyryang-source)
+- [Kai Suzuki](#suzkai)
 
 ---
 
@@ -228,3 +229,54 @@ I implemented runtime material management, dynamic visual feedback, conditional 
 
 - [Godot scripts](https://github.com/Cai047/recall-or-fall/tree/feature/yourui-visual-tutorial/scripts)
 - [Project settings](https://github.com/Cai047/recall-or-fall/blob/feature/yourui-visual-tutorial/project.godot)
+
+---
+
+Kai Suzuki (suzkai)
+
+I worked mostlyon the round controller.
+
+Presentation build: https://github.com/Cai047/recall-or-fall/commit/95821c71c03bf9272407285b16ff19bf71351624
+
+---
+
+#### Code Standards and Review — Developed
+
+**Evidence**
+
+- [Original round variations](https://github.com/Cai047/recall-or-fall/commit/64bfb16f907576fc411eb01833a96dcdd89260af)
+- [Ring board](https://github.com/Cai047/recall-or-fall/commit/d5338647396ab4c7677500cc43faa0206ef52ec3)
+- [Cai’s shifting rings and landing tests](https://github.com/Cai047/recall-or-fall/commit/492dba2f0954e75ffeaa55dc510e2ba0fe9451ca)
+- [Review of the Sequence audio](https://github.com/Cai047/recall-or-fall/blob/d5a0e396f5dfd85c50f580a2d633897f8e993887/README.md#L152-L157)
+- [Fix for the Sequence chime](https://github.com/Cai047/recall-or-fall/commit/3b6e93e121a0fe3df701e806a981ac271bbefa25)
+
+**What I changed and why**
+
+When I adapted Cai’s round variations for the ring, we had to account for the missing center tiles. I marked holes with -1 so the arena skips their collisions, routed the player around the edge, and rejected boards with no playable tiles.
+
+Fix on the audio in PR #7. Suggested keeping the rule check in the round controller. My fix on rounds-per-level uses check_variation() so the step chime still plays when Sequence is the second rule.
+
+**Results**
+
+Falling through the middle cost one life and restarted the same round on a perimeter tile.
+
+---
+
+#### Versioning and Team Development — Developed
+
+**Evidence**
+
+- [Three rounds per level](https://github.com/Cai047/recall-or-fall/commit/286f8071a93aa9c90c80c1b37eef70805a8313c0)
+- [My sprint tutorial](https://github.com/Cai047/recall-or-fall/commit/da522dfdfb0d7c33218723b62d04c69eeb1f4310)
+- [Cai’s randomized Endless rules](https://github.com/Cai047/recall-or-fall/commit/64bfb16f907576fc411eb01833a96dcdd89260af)
+- [Merge of Cai’s changes](https://github.com/Cai047/recall-or-fall/commit/24372f2b5a8ab676f35b00df8763bb16455eeaed)
+- [Sam’s campaign and HUD integration](https://github.com/Cai047/recall-or-fall/commit/b0e8d7818035fd31ede3dcc25621c7623c5afa7c)
+- [Cai’s sprint practice](https://github.com/Cai047/recall-or-fall/commit/ba1e0f1117ff76b1cf417ae4f52c4c71d4543aef)
+
+**What I changed and why**
+
+Cai’s Endless rules and my sprint tutorial both changed how rounds start in round_controller.gd. When I merged his PR #8 into my rounds-per-level branch, I kept the immediate start for sprint practice and the rule preview for Endless.
+
+**Results**
+
+Sprint retries don't affect your lives and Endless showed the rule before memorization.
