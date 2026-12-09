@@ -43,11 +43,16 @@ Central hints use outlined text without a background panel. They sit 45 pixels h
 
 No known gameplay issues at this time.
 
-## Reproducing a board
+## Development Notes
+
+<details>
+<summary>Board replay and automated checks</summary>
+
+### Reproducing a board
 
 F3 toggles the gameplay debug display, including its board code. Start a fixture with `godot --path . -- --board=CODE`. Codes store the layout seed, level, round, sampled mode and applicable sequence length/ring state; actual answers still depend on player movement and normal rule timing. Older codes migrate across the inserted levels. Replay fixtures do not update best records. `--debug-gameplay` enables the development-only N round skip.
 
-## Checks
+### Checks
 
 Run from the repository with Godot on PATH:
 
@@ -64,6 +69,8 @@ godot --path . --windowed --fixed-fps 60 --script res://tests/fullscreen_test.gd
 ```
 
 The fullscreen suite requires a real window. The preferences suite intentionally loads one malformed file and expects its parser diagnostic while checking safe recovery. Tests use isolated settings fixtures. Visual review and player feedback remain useful alongside these automated checks.
+
+</details>
 
 UI typography uses Oxanium under SIL OFL 1.1. See [third-party notices](THIRD_PARTY_NOTICES.md) and the [bundled font license](assets/fonts/OFL.txt).
 
