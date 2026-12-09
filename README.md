@@ -6,6 +6,7 @@ A third-person color-memory game for Godot 4.7.2. Open `project.godot` and run t
 
 - [Play Recall or Fall on itch.io](https://bestkevin123.itch.io/recall-or-fall)
 - [Recall or Fall Press Kit](https://cai047.github.io/recall-or-fall-press-kit/)
+- [Watch Trailer](https://drive.google.com/file/d/1Ux49oPtmuY6LSpxWDIpeHre4VqXzFf-W/view)
 - [Team Roles and Contributions](#team-roles-and-contributions)
 
 ## Playing
@@ -37,6 +38,10 @@ After you clear Level 8, the Endless Mode welcome screen lists the five possible
 Starting Level 4 or 7 saves a checkpoint for the current run. If you run out of lives during the campaign, Run Summary lets you continue from your latest checkpoint with three lives and the score you had when you reached it. **Restart from Level 1** starts a fresh run and keeps your settings and best score.
 
 Central hints use outlined text without a background panel. They sit 45 pixels higher than the previous HUD, leaving more of the board visible below; target swatches, text and timers retain their enlarged sizes, with a compact sequence layout for narrow viewports.
+
+## Known Issues
+
+No known gameplay issues at this time.
 
 ## Reproducing a board
 
