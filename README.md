@@ -65,6 +65,7 @@ UI typography uses Oxanium under SIL OFL 1.1. See [third-party notices](THIRD_PA
 
 - [Qiuxiang Cai](#qiuxiang-cai)
 - [QuantumPhantom-SWMWL3P (BoAlanL)](#quantumphantom-swmwl3p-boalanl)
+- [Yourui Yang](#yourui-yang-yyryang-source)
 
 ---
 
@@ -172,3 +173,58 @@ Role 3: Procedural Content Design and Audio
 **Explanation:** My Role 3 contribution went through PR #3 under my account, `BoAlanL`. The branch has three focused commits: one for board generation and tile lookup, one for round audio and volume controls, and one that exercises both features through the main game scene. This gives the round-controller developer a specific change to inspect when scoring or countdown behavior changes. On December 2, suzkai merged all three commits into `main`. After two further PR merges, the Role 3 suite passed all 51 checks on a clean export of team commit `1033fc0` in Godot 4.7.2. That later run verifies that the board and audio still worked together after other teammates’ changes.
 
 **Cited:** Codex helped prepare the Git submissions, verified the merge, and helped draft this claim. Codex ran the 51 automated checks on the merged project.
+
+---
+
+### Yourui Yang (yyryang-source)
+
+- **Main Role** — Technical Artist
+
+- **Sub-role** — Tutorial and Onboarding
+
+#### Contribution Overview
+
+I was responsible for developing the technical-art and interactive tutorial systems, connecting visual presentation with core gameplay mechanics. My contributions addressed gameplay fairness, rendering quality, player onboarding, automated testing, and final project delivery.
+
+---
+
+#### Debugging and Testing — Developed
+
+I developed a dedicated automated testing suite to verify material behavior, tutorial progression, answer validation, collision recovery, and retry mechanisms. I also compared the original project with my feature branch to investigate potential integration regressions and improve implementation reliability.
+
+**Evidence**
+
+- [Feature tests](https://github.com/Cai047/recall-or-fall/blob/feature/yourui-visual-tutorial/tests/yourui_features_test.gd)
+
+---
+
+#### Versioning and Team Development — Mastered
+
+I independently managed my feature development through a dedicated Git branch, organizing changes into modular components to minimize interference with other developers. I used baseline comparisons, targeted testing, and structured version control to support team integration, reduce potential conflicts, and maintain a reviewable development history.
+
+**Evidence**
+
+- [Feature branch commit history](https://github.com/Cai047/recall-or-fall/commits/feature/yourui-visual-tutorial/)
+- [Feature branch](https://github.com/Cai047/recall-or-fall/tree/feature/yourui-visual-tutorial)
+
+---
+
+#### Interaction Design — Developed
+
+I designed and implemented an interactive tutorial that teaches movement, camera control, color memorization, and recall through actual gameplay. The tutorial includes timed challenges, progress validation, immediate feedback, and recovery mechanisms. This system helps new players understand the core gameplay mechanics without relying entirely on written instructions.
+
+**Evidence**
+
+- [Tutorial controller](https://github.com/Cai047/recall-or-fall/blob/feature/yourui-visual-tutorial/scripts/tutorial/tutorial_controller.gd)
+- [Tutorial HUD](https://github.com/Cai047/recall-or-fall/blob/feature/yourui-visual-tutorial/scripts/tutorial/tutorial_hud.gd)
+
+---
+
+#### Engine Usage — Developed
+
+I implemented runtime material management, dynamic visual feedback, conditional emission, and configurable graphics settings using Godot. The three graphics quality presets provide configurable shadows and anti-aliasing, with persistent configuration for subsequent sessions. These features give players greater control over their visual experience.
+
+**Evidence**
+
+- [Godot scripts](https://github.com/Cai047/recall-or-fall/tree/feature/yourui-visual-tutorial/scripts)
+- [Project settings](https://github.com/Cai047/recall-or-fall/blob/feature/yourui-visual-tutorial/project.godot)
