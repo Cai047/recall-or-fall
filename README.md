@@ -6,6 +6,7 @@ A third-person color-memory game for Godot 4.7.2. Open `project.godot` and run t
 
 - [Play Recall or Fall on itch.io](https://bestkevin123.itch.io/recall-or-fall)
 - [Recall or Fall Press Kit](https://cai047.github.io/recall-or-fall-press-kit/)
+- [Team Roles and Contributions](#team-roles-and-contributions)
 
 ## Playing
 
@@ -60,6 +61,44 @@ godot --path . --windowed --fixed-fps 60 --script res://tests/fullscreen_test.gd
 The fullscreen suite requires a real window. The preferences suite intentionally loads one malformed file and expects its parser diagnostic while checking safe recovery. Tests use isolated settings fixtures. Visual review and player feedback remain useful alongside these automated checks.
 
 UI typography uses Oxanium under SIL OFL 1.1. See [third-party notices](THIRD_PARTY_NOTICES.md) and the [bundled font license](assets/fonts/OFL.txt).
+
+## Team Roles and Contributions
+
+### Kai Suzuki — Game Logic and Game Feel
+
+Built the original round controller, which runs the memory phase, hides the colors, shows the target, and checks the result. Added the three-round level structure, the first sprint lesson, and the original ring board with an open center.
+
+[Round controller](https://github.com/Cai047/recall-or-fall/pull/1) · [Three rounds per level](https://github.com/Cai047/recall-or-fall/commit/286f807) · [Sprint lesson](https://github.com/Cai047/recall-or-fall/commit/da522df) · [Ring board](https://github.com/Cai047/recall-or-fall/commit/d533864)
+
+### Hao Yin (Sam) — UI and Input
+
+Built the menus, settings, and in-game HUD, and connected them to the campaign. Added level introductions so players can read the rules before the timer starts. Updated the target colors, countdown, and other prompts so players could read them without losing sight of the board.
+
+[Campaign and UI integration](https://github.com/Cai047/recall-or-fall/commit/b0e8d78) · [Level introductions](https://github.com/Cai047/recall-or-fall/commit/18699962) · [HUD update](https://github.com/Cai047/recall-or-fall/commit/103e404)
+
+### Yifan Li — Board Generation and Audio
+
+Built the balanced board generator and replay codes. The board uses the same tile lookup for drawing the grid and checking where the player landed, so a tile keeps its identity even when its color is hidden. Added music, countdown and result sounds, and separate music and effects volume controls.
+
+[Board and audio PR](https://github.com/Cai047/recall-or-fall/pull/3)
+
+### Qiuxiang Cai — Animation, Visuals, and Campaign Design
+
+Worked on the early third-person prototype, ninja animations, fall and retry feedback, and the floating arena with the Great Torii. Designed and playtested later campaign changes, including timed color sequences, checkpoints, and randomized Endless rounds. Built on Kai’s ring layout by adding white decoys and a rule that shifts the colors around the ring. After trying the sprint lesson, moved it between Levels 2 and 3 so players could practice without losing lives or changing their score.
+
+[Character and arena PR](https://github.com/Cai047/recall-or-fall/pull/2) · [Campaign changes PR](https://github.com/Cai047/recall-or-fall/pull/10) · [Sprint practice](https://github.com/Cai047/recall-or-fall/commit/ba1e0f1)
+
+### Wenhao Liu — Movement and Camera Tuning
+
+Tuned the existing player and camera setup. Adjusted sprint speed, acceleration, braking, turning, and gravity. The final campaign scene uses those movement settings.
+
+[Movement and camera PR](https://github.com/Cai047/recall-or-fall/pull/5)
+
+### Yourui Yang — Technical Art and Onboarding
+
+Built the tile materials, target highlights, and graphics quality presets. Created the original interactive **How to Play** tutorial, where players practice moving, looking around, memorizing colors, and choosing a tile. Added tests for tutorial progress and visual behavior.
+
+[Technical art and tutorial PR](https://github.com/Cai047/recall-or-fall/pull/4)
 
 ## Competency Claims
 
