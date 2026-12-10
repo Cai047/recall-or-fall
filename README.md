@@ -7,7 +7,7 @@ A third-person color-memory game for Godot 4.7.2. Open `project.godot` and run t
 - [Play Recall or Fall on itch.io](https://bestkevin123.itch.io/recall-or-fall)
 - [Recall or Fall Press Kit](https://cai047.github.io/recall-or-fall-press-kit/)
 - [Watch Trailer](https://drive.google.com/file/d/1Ux49oPtmuY6LSpxWDIpeHre4VqXzFf-W/view)
-- **Final version for grading** — This is the grading snapshot.
+- **Final version for grading** — [7df8e11](https://github.com/Cai047/recall-or-fall/tree/7df8e11984351768c98f5135b4e538dc4c2bb949)
 
 [Playing](#playing) · [Known Issues](#known-issues) · [Development Notes](#development-notes) · [Team Roles and Contributions](#team-roles-and-contributions) · [Competency Claims](#competency-claims)
 
