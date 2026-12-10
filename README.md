@@ -7,7 +7,10 @@ A third-person color-memory game for Godot 4.7.2. Open `project.godot` and run t
 - [Play Recall or Fall on itch.io](https://bestkevin123.itch.io/recall-or-fall)
 - [Recall or Fall Press Kit](https://cai047.github.io/recall-or-fall-press-kit/)
 - [Watch Trailer](https://drive.google.com/file/d/1Ux49oPtmuY6LSpxWDIpeHre4VqXzFf-W/view)
-- [Team Roles and Contributions](#team-roles-and-contributions)
+
+[Playing](#playing) · [Known Issues](#known-issues) · [Development Notes](#development-notes) · [Team Roles and Contributions](#team-roles-and-contributions) · [Competency Claims](#competency-claims)
+
+---
 
 ## Playing
 
@@ -74,6 +77,8 @@ The fullscreen suite requires a real window. The preferences suite intentionally
 
 UI typography uses Oxanium under SIL OFL 1.1. See [third-party notices](THIRD_PARTY_NOTICES.md) and the [bundled font license](assets/fonts/OFL.txt).
 
+---
+
 ## Team Roles and Contributions
 
 ### Kai Suzuki — Game Logic and Game Feel
@@ -112,24 +117,22 @@ Built the tile materials, target highlights, and graphics quality presets. Creat
 
 [Technical art and tutorial PR](https://github.com/Cai047/recall-or-fall/pull/4)
 
+---
+
 ## Competency Claims
 
 - [Qiuxiang Cai (Cai047)](#qiuxiang-cai-cai047)
-- [QuantumPhantom-SWMWL3P (BoAlanL)](#quantumphantom-swmwl3p-boalanl)
-- [Yourui Yang](#yourui-yang-yyryang-source)
-- [Kai Suzuki](#suzkai)
+- [Yifan Li (BoAlanL)](#yifan-li-boalanl)
+- [Yourui Yang (yyryang-source)](#yourui-yang-yyryang-source)
+- [Kai Suzuki (suzkai)](#kai-suzuki-suzkai)
 - [Hao Yin (samhyin)](#hao-yin-samhyin)
 - [Wenhao Liu (wenhao12344)](#wenhao-liu-wenhao12344)
-
----
 
 ### Qiuxiang Cai (Cai047)
 
 **What project or work is this claim based on?**
 
 These claims are based on *Recall or Fall*. My main role was Animation and Visuals. My work also included the early third-person movement prototype, fall and recovery feedback, and later gameplay changes that I coordinated with the team.
-
----
 
 #### Interaction Design — Mastered
 
@@ -152,8 +155,6 @@ I identified the two interruptions in play, chose where the lesson fit, and spec
 
 I built on Kai's sprint lesson and Sam's UI. I asked Codex to connect my chosen flow to the round controller and HUD, including free retries and the return to Level 3. Codex also wrote and ran the Godot checks I cite above.
 
----
-
 #### Versioning and Team Development — Developed
 
 **Where can we examine your work?**
@@ -172,8 +173,6 @@ I made the branch and review decisions. I grouped the changes so each teammate c
 **What assistance did you receive?**
 
 I used Codex to carry out the Git commands, prepare the PR descriptions from my instructions, and run the Godot checks listed in PR #9.
-
----
 
 #### Code Standards and Review — Developed
 
@@ -197,11 +196,13 @@ I used Codex to trace the old input handlers and implement the cleanup, includin
 
 ---
 
-### QuantumPhantom-SWMWL3P (BoAlanL)
+<a name="quantumphantom-swmwl3p-boalanl"></a>
+
+### Yifan Li (BoAlanL)
+
+*Also listed as QuantumPhantom-SWMWL3P.*
 
 Role 3: Procedural Content Design and Audio
-
----
 
 #### Code Standards and Review — Mastered (requested)
 **Evidence:** [Board lookup](https://github.com/Cai047/recall-or-fall/blob/1033fc08b0e785de84b38c34e687460b14d05717/scripts/board_map.gd#L41-L66), [boundary tests](https://github.com/Cai047/recall-or-fall/blob/1033fc08b0e785de84b38c34e687460b14d05717/tests/role3_test.gd#L83-L125), [PR #7 review request](https://github.com/Cai047/recall-or-fall/pull/7) and [audio fix](https://github.com/Cai047/recall-or-fall/commit/3b6e93e121a0fe3df701e806a981ac271bbefa25).
@@ -210,16 +211,12 @@ Role 3: Procedural Content Design and Audio
 
 **Cited:** I wrote the Role 3 board implementation with help from ChatGPT, which generated the initial code and tests. ChatGPT also compared the two audio versions and helped draft this claim.
 
----
-
 #### Evaluation and Iteration — Mastered (requested)
 **Evidence:** [Difficulty progression change](https://github.com/Cai047/recall-or-fall/commit/13b4b01dce3d8574c22d967c70ae329c07efc70d), [timed color sequences](https://github.com/Cai047/recall-or-fall/commit/5e8b69347b14fc806e338bafc448e816d6960b3b) and [Role 3 countdown checks](https://github.com/Cai047/recall-or-fall/blob/1033fc08b0e785de84b38c34e687460b14d05717/tests/role3_test.gd#L133-L155).
 
 **Explanation:** I played several rounds and suggested increasing the difficulty as players advanced. My feedback was about replayability: once a player knows how to memorize the board and reach a target, later levels need to ask more of that same skill. The team explored two ways to do that. In one revision, suzkai shortened the movement window by half a second on even-numbered levels and the memorization window by half a second on every third level, down to four and three seconds respectively. In another, Cai047 added timed color sequences, so players had to remember an order as well as a location. The tradeoff matters for my audio work: a shorter timer adds pressure, while a consistent countdown still tells the player how much time remains. My contribution to this iteration was the playtest feedback. My teammates implemented the linked changes.
 
 **Cited:** I wrote the audio implementation with help from ChatGPT, which generated the initial code and tests. I also tested the audio by playing the game several times. ChatGPT ran the two mixes on a separate copy of the project and helped draft this claim. The reported measurements came from Godot’s audio players.
-
----
 
 #### Versioning and Team Development — Developed (requested)
 **Evidence:** [PR #3 commits](https://github.com/Cai047/recall-or-fall/pull/3/commits), [merge commit](https://github.com/Cai047/recall-or-fall/commit/5377d1f92f26df9fcc7523fa7a4303944aeb85a2) and [integration test](https://github.com/Cai047/recall-or-fall/blob/1033fc08b0e785de84b38c34e687460b14d05717/tests/role3_test.gd#L17-L43).
@@ -236,11 +233,9 @@ Role 3: Procedural Content Design and Audio
 
 - **Sub-role** — Tutorial and Onboarding
 
-#### Contribution Overview
+**Contribution Overview**
 
 I was responsible for developing the technical-art and interactive tutorial systems, connecting visual presentation with core gameplay mechanics. My contributions addressed gameplay fairness, rendering quality, player onboarding, automated testing, and final project delivery.
-
----
 
 #### Debugging and Testing — Developed
 
@@ -249,8 +244,6 @@ I developed a dedicated automated testing suite to verify material behavior, tut
 **Evidence**
 
 - [Feature tests](https://github.com/Cai047/recall-or-fall/blob/feature/yourui-visual-tutorial/tests/yourui_features_test.gd)
-
----
 
 #### Versioning and Team Development — Mastered
 
@@ -261,8 +254,6 @@ I independently managed my feature development through a dedicated Git branch, o
 - [Feature branch commit history](https://github.com/Cai047/recall-or-fall/commits/feature/yourui-visual-tutorial/)
 - [Feature branch](https://github.com/Cai047/recall-or-fall/tree/feature/yourui-visual-tutorial)
 
----
-
 #### Interaction Design — Developed
 
 I designed and implemented an interactive tutorial that teaches movement, camera control, color memorization, and recall through actual gameplay. The tutorial includes timed challenges, progress validation, immediate feedback, and recovery mechanisms. This system helps new players understand the core gameplay mechanics without relying entirely on written instructions.
@@ -271,8 +262,6 @@ I designed and implemented an interactive tutorial that teaches movement, camera
 
 - [Tutorial controller](https://github.com/Cai047/recall-or-fall/blob/feature/yourui-visual-tutorial/scripts/tutorial/tutorial_controller.gd)
 - [Tutorial HUD](https://github.com/Cai047/recall-or-fall/blob/feature/yourui-visual-tutorial/scripts/tutorial/tutorial_hud.gd)
-
----
 
 #### Engine Usage — Developed
 
@@ -285,13 +274,13 @@ I implemented runtime material management, dynamic visual feedback, conditional 
 
 ---
 
-Kai Suzuki (suzkai)
+<a name="suzkai"></a>
 
-I worked mostlyon the round controller.
+### Kai Suzuki (suzkai)
 
-Presentation build: https://github.com/Cai047/recall-or-fall/commit/95821c71c03bf9272407285b16ff19bf71351624
+I worked mostly on the round controller.
 
----
+[Presentation build](https://github.com/Cai047/recall-or-fall/commit/95821c71c03bf9272407285b16ff19bf71351624)
 
 #### Code Standards and Review — Developed
 
@@ -312,8 +301,6 @@ Fix on the audio in PR #7. Suggested keeping the rule check in the round control
 **Results**
 
 Falling through the middle cost one life and restarted the same round on a perimeter tile.
-
----
 
 #### Versioning and Team Development — Developed
 
@@ -384,8 +371,6 @@ My contribution covers menus, settings and saved preferences, the gameplay HUD, 
 
 These claims are based on *Recall or Fall*. My assigned role was Movement / Physics / Press Kit and Trailer. The claims below cover my work on the ninja’s movement, the third-person camera, and player controls during rounds.
 
----
-
 #### Engine Usage — Developed
 
 **Where can we examine your work?**
@@ -406,8 +391,6 @@ I chose and applied the movement settings and tried the camera in-game.
 
 ChatGPT explained what the movement and camera parameters do and suggested values I could try. I chose and applied the movement settings myself.
 
----
-
 #### Versioning and Team Development — Developed
 
 **Where can we examine your work?**
@@ -426,8 +409,6 @@ I selected the changed files, created the commits, pushed my branch, and opened 
 **What assistance did you receive?**
 
 ChatGPT walked me through selecting files, committing, pushing, and opening a pull request in GitHub Desktop and GitHub.
-
----
 
 #### Interaction Design — Developed
 
