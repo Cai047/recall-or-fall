@@ -119,6 +119,7 @@ Built the tile materials, target highlights, and graphics quality presets. Creat
 - [Yourui Yang](#yourui-yang-yyryang-source)
 - [Kai Suzuki](#suzkai)
 - [Hao Yin (samhyin)](#hao-yin-samhyin)
+- [Wenhao Liu (wenhao12344)](#wenhao-liu-wenhao12344)
 
 ---
 
@@ -374,3 +375,74 @@ My contribution covers menus, settings and saved preferences, the gameplay HUD, 
 **Evidence and level justification.** Inspect [`_focus_menu()`](https://github.com/Cai047/recall-or-fall/blob/17b1e8c1e2bc1ec6d491d3dcf6983dbb223dab96/scripts/app.gd#L158), [`_input()`](https://github.com/Cai047/recall-or-fall/blob/17b1e8c1e2bc1ec6d491d3dcf6983dbb223dab96/scripts/app.gd#L308), and [`load_data()`, `save_data()`, `apply_input()` and `set_binding()`](https://github.com/Cai047/recall-or-fall/blob/17b1e8c1e2bc1ec6d491d3dcf6983dbb223dab96/scripts/player_preferences.gd#L24). The [preferences tests](https://github.com/Cai047/recall-or-fall/blob/17b1e8c1e2bc1ec6d491d3dcf6983dbb223dab96/tests/preferences_test.gd) and [menu/settings tests](https://github.com/Cai047/recall-or-fall/blob/17b1e8c1e2bc1ec6d491d3dcf6983dbb223dab96/tests/ui_flow_test.gd#L80) verify persistence, malformed data, rebinding and focus. This applies Godot services to the distinct problem of integrating the team's scenes, with recovery for ordinary input and storage errors.
 
 **Verification snapshot — December 9, 2026.** On game-code revision `103e404`, the existing [preferences](https://github.com/Cai047/recall-or-fall/blob/17b1e8c1e2bc1ec6d491d3dcf6983dbb223dab96/tests/preferences_test.gd), [level-introduction](https://github.com/Cai047/recall-or-fall/blob/17b1e8c1e2bc1ec6d491d3dcf6983dbb223dab96/tests/level_intro_test.gd), [UI-flow](https://github.com/Cai047/recall-or-fall/blob/17b1e8c1e2bc1ec6d491d3dcf6983dbb223dab96/tests/ui_flow_test.gd) and [native fullscreen](https://github.com/Cai047/recall-or-fall/blob/17b1e8c1e2bc1ec6d491d3dcf6983dbb223dab96/tests/fullscreen_test.gd) suites passed **69, 163, 133 and 26 assertions**, respectively, with zero assertion failures. These 391 assertions are not 391 independent playtests. The current UI-flow suite includes teammate-added checkpoint and tutorial cases. The malformed-save fixture intentionally emits a ConfigFile parser diagnostic while testing recovery. Use the commands in [Checks](#checks); fullscreen verification requires a rendered window. These automated results support the specific claims above and do not replace individual explanation or instructional-team assessment.
+
+---
+
+### Wenhao Liu (wenhao12344)
+
+**What project or work is this claim based on?**
+
+These claims are based on *Recall or Fall*. My assigned role was Movement / Physics / Press Kit and Trailer. The claims below cover my work on the ninja’s movement, the third-person camera, and player controls during rounds.
+
+---
+
+#### Engine Usage — Developed
+
+**Where can we examine your work?**
+
+- [PR #5 — Godot scene and script changes](https://github.com/Cai047/recall-or-fall/pull/5/files)
+
+**What did you do, and why does it demonstrate this competency at the level you're claiming?**
+
+I used Godot’s Inspector to adjust how the ninja starts, stops, turns, and falls. I lowered acceleration from `16.0` to `14.5` and braking from `20.0` to `18.0` to give the character a little more momentum when starting and stopping. I raised turn smoothing from `10.0` to `11.0` so the character faces the direction of travel sooner. I also raised sprint speed from `6.0` to `6.8` to make sprinting feel different from regular running and increased gravity from `22.0` to `24.0` to make falls feel less floaty.
+
+I tried the mouse-controlled third-person camera in-game and was happy with how it felt. This work demonstrates how I used Godot’s scene settings and the existing player controller to adjust specific parts of the game’s movement.
+
+**What was your individual contribution?**
+
+I chose and applied the movement settings and tried the camera in-game.
+
+**What assistance did you receive?**
+
+ChatGPT explained what the movement and camera parameters do and suggested values I could try. I chose and applied the movement settings myself.
+
+---
+
+#### Versioning and Team Development — Developed
+
+**Where can we examine your work?**
+
+- [PR #5 — Pull request into main](https://github.com/Cai047/recall-or-fall/pull/5)
+- [PR #5 — Commit history](https://github.com/Cai047/recall-or-fall/pull/5/commits)
+
+**What did you do, and why does it demonstrate this competency at the level you're claiming?**
+
+I used GitHub Desktop to commit and push my Godot changes on `wenhaonewbranch`, then opened PR #5 into `main`. This gave my teammate a place to read the changes and merge them when ready. When my teammate asked for movement during `MEMORIZE`, I committed that change separately so it could be reviewed on its own.
+
+**What was your individual contribution?**
+
+I selected the changed files, created the commits, pushed my branch, and opened the pull request. I left the merge to my teammate.
+
+**What assistance did you receive?**
+
+ChatGPT walked me through selecting files, committing, pushing, and opening a pull request in GitHub Desktop and GitHub.
+
+---
+
+#### Interaction Design — Developed
+
+**Where can we examine your work?**
+
+- [Movement during the MEMORIZE phase in `scripts/round_controller.gd`](https://github.com/Cai047/recall-or-fall/commit/4991698cd8bcfd175d42ed755a45d2ca9b731881)
+
+**What did you do, and why does it demonstrate this competency at the level you're claiming?**
+
+My teammate pointed out that players could move during the countdown, but the ninja stopped as soon as the game entered `MEMORIZE`. I changed the round controller so players can keep moving while the board colors are visible. This lets them reposition while studying the tiles and makes the transition out of the countdown feel less abrupt. I kept movement disabled during `HIDE` and `CHECK`, where the game hides the colors and checks the player’s position, respectively.
+
+**What was your individual contribution?**
+
+I changed the movement setting for `MEMORIZE` in `scripts/round_controller.gd`.
+
+**What assistance did you receive?**
+
+My teammate reported the issue and asked for the change. ChatGPT helped me locate the phase-specific movement setting. I made the edit in Godot.
